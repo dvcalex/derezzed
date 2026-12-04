@@ -39,6 +39,8 @@ public:
         return m_height;
     }
 
+    void bind_color_texture(uint32_t slot) const;
+
 private:
     uint32_t m_fbo_handle = 0;       // frame buffer object handle
     uint32_t m_color_tex_handle = 0; // color texture handle

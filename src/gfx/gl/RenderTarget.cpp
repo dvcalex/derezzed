@@ -93,4 +93,9 @@ RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept
     }
     return *this;
 }
+
+void RenderTarget::bind_color_texture(uint32_t slot) const
+{
+    glBindTextureUnit(slot, m_color_tex_handle);
+}
 } // namespace drz
