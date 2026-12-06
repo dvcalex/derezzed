@@ -154,6 +154,9 @@ public:
 
     void use_mesh_pool(MeshPool& pool);
 
+    // Declare a new persistent render pass. Call once like an init function.
+    uint8_t declare_pass(const PassDesc& pass_desc);
+
     // Tell the renderer where to render to. If nullptr, render to window's backbuffer.
     void bind_target(const RenderTarget* target);
 
@@ -169,7 +172,7 @@ public:
         return slot.index;
     }
 
-    void submit(SortKey key, const DrawPacket& packet);
+    void submit(uint8_t pass_id, SortKey key, const DrawPacket& packet);
 
     // Flush current draw commands buffer and make draw calls.
     void flush();
@@ -209,6 +212,8 @@ private:
     std::vector<PipelineState> m_states; // all pipeline states where the index is PipelineStateId
     PipelineState m_last_applied_state;
     bool m_has_applied_state = false;
+
+    std::vector<PassRecord> m_passes;
 
     std::unique_ptr<FrameRingBuffer> m_frame_ring_buffer; // manages per-frame SSBO for draw data
 
