@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <stdexcept>
@@ -286,6 +287,13 @@ void Renderer::use_mesh_pool(MeshPool& pool)
     m_mesh_pool = &pool;
 }
 
+uint8_t Renderer::declare_pass(const PassDesc& pass_desc)
+{
+    assert(m_passes.size() <= std::numeric_limits<uint8_t>::max() && "pass id must fit in a uint8_t");
+    m_passes.push_back({pass_desc, false});
+    return m_passes.size() - 1;
+}
+
 void Renderer::bind_target(const RenderTarget* target)
 {
     if (target)
@@ -315,12 +323,15 @@ PipelineStateId Renderer::register_state(const PipelineState& state_to_register)
     return static_cast<PipelineStateId>(m_states.size() - 1);
 }
 
-void Renderer::submit(SortKey key, const DrawPacket& packet)
+void Renderer::submit(uint8_t pass_id, SortKey key, const DrawPacket& packet)
 {
-    // append draw packet and sort key
-    m_sort_keys.push_back(key);                                      // add draw's sort key
-    m_draw_indices.push_back(static_cast<uint32_t>(m_draws.size())); // index is at end of current draws vector
-    m_draws.push_back(packet);                                       // now add actual packet
+    // add draw's sort key
+    m_sort_keys.push_back(key);
+    // index is at end of current draws vector
+    m_draw_indices.push_back(static_cast<uint32_t>(m_draws.size()));
+    // now add actual packet
+    m_draws.push_back(
+        {.state_id = packet.state_id, .mesh = packet.mesh, .base_instance = packet.base_instance, .pass_id = pass_id});
     ++m_frame_stats.submits;
 }
 
