@@ -99,12 +99,32 @@ inline bool operator!=(const PipelineState& lhs, const PipelineState& rhs)
     return !(lhs == rhs);
 }
 
+class RenderTarget;
+
+struct PassDesc
+{
+    const RenderTarget* rt = nullptr;
+    bool clear_color = false;
+    bool clear_depth = false;
+    float clear_r = 0.f;
+    float clear_g = 0.f;
+    float clear_b = 0.f;
+    float clear_a = 1.f;
+};
+
+struct PassRecord
+{
+    PassDesc desc;
+    bool was_cleared = false;
+};
+
 struct DrawPacket
 {
     // TODO: instance count
     PipelineStateId state_id = 0;
     MeshHandle mesh;
     uint32_t base_instance = 0; // element index
+    uint8_t pass_id = 0;        // unique id for a pass created in renderer
 };
 
 inline SortKey gen_sort_key(uint8_t pass, PipelineStateId state, uint32_t depth = 0)
@@ -112,7 +132,6 @@ inline SortKey gen_sort_key(uint8_t pass, PipelineStateId state, uint32_t depth 
     return (uint64_t(pass) << 56) | ((uint64_t(state) & 0xFFFFFFull) << 32) | uint64_t(depth); // :(
 }
 
-class RenderTarget;
 
 class Renderer
 {
