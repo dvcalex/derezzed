@@ -1,2 +1,13 @@
 CompileFlags:
   CompilationDatabase: build/debug
+
+Diagnostics:
+  ClangTidy:
+    Add: readability-identifier-naming
+
+---
+If:
+  PathMatch: vendor/.*
+Diagnostics:
+  ClangTidy:
+    Remove: readability-identifier-naming

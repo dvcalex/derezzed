@@ -149,11 +149,11 @@ void GLAPIENTRY gl_debug_message(GLenum source,
 
 struct DrawElementsIndirectCommand
 {
-    uint32_t count;          // indices count
-    uint32_t instance_count; // instances of this command to repeat
-    uint32_t first_index;    // where in the ibo to start
-    int32_t base_vertex;     // added to index values before vbo lookup
-    uint32_t base_instance;
+    uint32_t count_;          // indices count
+    uint32_t instance_count_; // instances of this command to repeat
+    uint32_t first_index_;    // where in the ibo to start
+    int32_t base_vertex_;     // added to index values before vbo lookup
+    uint32_t base_instance_;
 };
 static_assert(sizeof(DrawElementsIndirectCommand) == 20); // guard against accidental padding in the struct
 
@@ -236,8 +236,8 @@ SDL_WindowFlags Renderer::window_flags()
 Renderer::Renderer(SDL_Window* window)
 {
     // Create OpenGL context
-    m_context = SDL_GL_CreateContext(window);
-    if (!m_context)
+    context_ = SDL_GL_CreateContext(window);
+    if (!context_)
     {
         throw std::runtime_error(std::string("SDL_GL_CreateContext: ") + SDL_GetError());
     }
@@ -259,8 +259,8 @@ Renderer::Renderer(SDL_Window* window)
     }
 
     // Set initial viewport in pixel size
-    SDL_GetWindowSizeInPixels(window, &m_width, &m_height);
-    glViewport(0, 0, m_width, m_height); // set viewport to window size
+    SDL_GetWindowSizeInPixels(window, &width_, &height_);
+    glViewport(0, 0, width_, height_); // set viewport to window size
 
     // Query ssbo alignment
     GLint ssbo_align = 0;
@@ -270,28 +270,28 @@ Renderer::Renderer(SDL_Window* window)
 
     // Build frame ring buffer
     constexpr size_t REGION_BYTES = 128 * 1024 * 1024;
-    m_frame_ring_buffer = std::make_unique<FrameRingBuffer>(REGION_BYTES, static_cast<size_t>(ssbo_align));
+    frame_ring_buffer_ = std::make_unique<FrameRingBuffer>(REGION_BYTES, static_cast<size_t>(ssbo_align));
 
     // Build indirect command ring buffer
     constexpr size_t INDIRECT_BYTES_PER_FRAME = 16 * 1024 * 1024;
-    m_indirect_ring_buffer = std::make_unique<IndirectRingBuffer>(INDIRECT_BYTES_PER_FRAME);
+    indirect_ring_buffer_ = std::make_unique<IndirectRingBuffer>(INDIRECT_BYTES_PER_FRAME);
 }
 
 Renderer::~Renderer()
 {
-    SDL_GL_DestroyContext(m_context);
+    SDL_GL_DestroyContext(context_);
 }
 
 void Renderer::use_mesh_pool(MeshPool& pool)
 {
-    m_mesh_pool = &pool;
+    mesh_pool_ = &pool;
 }
 
 uint8_t Renderer::declare_pass(const PassDesc& pass_desc)
 {
-    assert(m_passes.size() <= std::numeric_limits<uint8_t>::max() && "pass id must fit in a uint8_t");
-    m_passes.push_back({pass_desc, false});
-    return m_passes.size() - 1;
+    assert(passes_.size() <= std::numeric_limits<uint8_t>::max() && "pass id must fit in a uint8_t");
+    passes_.push_back({pass_desc, false});
+    return passes_.size() - 1;
 }
 
 void Renderer::bind_target(const RenderTarget* target)
@@ -304,115 +304,115 @@ void Renderer::bind_target(const RenderTarget* target)
     else
     {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, m_width, m_height);
+        glViewport(0, 0, width_, height_);
     }
 }
 
 PipelineStateId Renderer::register_state(const PipelineState& state_to_register)
 {
-    for (size_t i = 0; i < m_states.size(); ++i)
+    for (size_t i = 0; i < states_.size(); ++i)
     {
         // if state is already registered, dont add it since we only want unique pipeline states
-        if (m_states[i] == state_to_register)
+        if (states_[i] == state_to_register)
         {
             return static_cast<PipelineStateId>(i);
         }
     }
     // add state and return
-    m_states.push_back(state_to_register);
-    return static_cast<PipelineStateId>(m_states.size() - 1);
+    states_.push_back(state_to_register);
+    return static_cast<PipelineStateId>(states_.size() - 1);
 }
 
 void Renderer::submit(uint8_t pass_id, SortKey key, const DrawPacket& packet)
 {
-    assert(pass_id < m_passes.size() && "pass_id index is out of range, submitted to an undeclared pass");
+    assert(pass_id < passes_.size() && "pass_id index is out of range, submitted to an undeclared pass");
 
     // add draw's sort key
-    m_sort_keys.push_back(key);
+    sort_keys_.push_back(key);
     // index is at end of current draws vector
-    m_draw_indices.push_back(static_cast<uint32_t>(m_draws.size()));
+    draw_indices_.push_back(static_cast<uint32_t>(draws_.size()));
     // now add actual packet
-    m_draws.push_back(
-        {.state_id = packet.state_id, .mesh = packet.mesh, .base_instance = packet.base_instance, .pass_id = pass_id});
-    ++m_frame_stats.submits;
+    draws_.push_back(
+        {.state_id_ = packet.state_id_, .mesh_ = packet.mesh_, .base_instance_ = packet.base_instance_, .pass_id_ = pass_id});
+    ++frame_stats_.submits_;
 }
 
 void Renderer::flush()
 {
     // early exit since nothing to flush
-    if (m_sort_keys.empty())
+    if (sort_keys_.empty())
         return;
 
     auto t0 = std::chrono::steady_clock::now(); // starting time
 
-    assert(m_mesh_pool && "Renderer::flush called before use_mesh_pool");
-    m_mesh_pool->bind();            // one-time vao bind for mesh pool
-    m_indirect_ring_buffer->bind(); // one-time bind for indirect draw commands buffer
+    assert(mesh_pool_ && "Renderer::flush called before use_mesh_pool");
+    mesh_pool_->bind();            // one-time vao bind for mesh pool
+    indirect_ring_buffer_->bind(); // one-time bind for indirect draw commands buffer
 
     // bind whole ssbo once for the frame
-    m_frame_ring_buffer->bind();
-    ++m_frame_stats.ssbo_binds;
+    frame_ring_buffer_->bind();
+    ++frame_stats_.ssbo_binds_;
 
     // make space in the "sort-key index" permutation array
-    m_perm.resize(m_sort_keys.size());
+    perm_.resize(sort_keys_.size());
 
     // fill with 0,1,2, ... n
-    std::iota(m_perm.begin(), m_perm.end(), 0u);
+    std::iota(perm_.begin(), perm_.end(), 0u);
 
     // sort indices based on their keys
-    std::sort(m_perm.begin(), m_perm.end(), [&](uint32_t a, uint32_t b) { return m_sort_keys[a] < m_sort_keys[b]; });
+    std::sort(perm_.begin(), perm_.end(), [&](uint32_t a, uint32_t b) { return sort_keys_[a] < sort_keys_[b]; });
 
     // loop through draw commands
-    const size_t N = m_perm.size();
+    const size_t N = perm_.size();
     for (uint32_t run_start = 0; run_start < N;)
     {
         // get draw data ref, state id, and pass for this initial draw command
-        const DrawPacket& head_packt = m_draws[m_draw_indices[m_perm[run_start]]];
-        const PipelineStateId head_state_id = head_packt.state_id;
-        const uint8_t head_pass_id = head_packt.pass_id;
+        const DrawPacket& head_packt = draws_[draw_indices_[perm_[run_start]]];
+        const PipelineStateId head_state_id = head_packt.state_id_;
+        const uint8_t head_pass_id = head_packt.pass_id_;
 
         // get range of draw commands that have the same pipeline state as our current one
         size_t run_end = run_start + 1;
-        while (run_end < N && m_draws[m_draw_indices[m_perm[run_end]]].state_id == head_state_id &&
-               m_draws[m_draw_indices[m_perm[run_end]]].pass_id == head_pass_id)
+        while (run_end < N && draws_[draw_indices_[perm_[run_end]]].state_id_ == head_state_id &&
+               draws_[draw_indices_[perm_[run_end]]].pass_id_ == head_pass_id)
         {
             ++run_end;
         }
         const size_t run_count = run_end - run_start; // range of draw commands with the same state
 
-        const PipelineState& cur_pipeline = m_states[head_state_id];
+        const PipelineState& cur_pipeline = states_[head_state_id];
 
-        if (!m_has_applied_state || m_last_applied_state != cur_pipeline) // TODO: do we need this check?
+        if (!has_applied_state_ || last_applied_state_ != cur_pipeline) // TODO: do we need this check?
         {
             apply_pipeline_state(cur_pipeline); // make api calls to change some type of gpu state
-            m_last_applied_state = cur_pipeline;
-            m_has_applied_state = true;
-            ++m_frame_stats.state_changes;
+            last_applied_state_ = cur_pipeline;
+            has_applied_state_ = true;
+            ++frame_stats_.state_changes_;
         }
 
         // Allocate space for our draw commands (DrawElementsIndirectCommand)
         IndirectRingBuffer::Allocation alloc =
-            m_indirect_ring_buffer->allocate(static_cast<uint32_t>(run_count * sizeof(DrawElementsIndirectCommand)));
+            indirect_ring_buffer_->allocate(static_cast<uint32_t>(run_count * sizeof(DrawElementsIndirectCommand)));
 
         // get ptr to draw command
-        DrawElementsIndirectCommand* commands_ptr = static_cast<DrawElementsIndirectCommand*>(alloc.ptr);
+        DrawElementsIndirectCommand* commands_ptr = static_cast<DrawElementsIndirectCommand*>(alloc.ptr_);
 
         // loop through this set of draw commands
         for (size_t i = 0; i < run_count; ++i)
         {
             // draw command packet for this draw
-            const DrawPacket& packet = m_draws[m_draw_indices[m_perm[run_start + i]]];
+            const DrawPacket& packet = draws_[draw_indices_[perm_[run_start + i]]];
 
             // get mesh out of mesh pool by id
-            const MeshSlice mesh = m_mesh_pool->slice(packet.mesh);
+            const MeshSlice mesh = mesh_pool_->slice(packet.mesh_);
 
             // populate the draw commands allocation we made earlier
             commands_ptr[i] = DrawElementsIndirectCommand {
-                .count = mesh.index_count,
-                .instance_count = 1,
-                .first_index = mesh.first_index,
-                .base_vertex = static_cast<int32_t>(mesh.base_vertex),
-                .base_instance = packet.base_instance,
+                .count_ = mesh.index_count_,
+                .instance_count_ = 1,
+                .first_index_ = mesh.first_index_,
+                .base_vertex_ = static_cast<int32_t>(mesh.base_vertex_),
+                .base_instance_ = packet.base_instance_,
             };
         }
 
@@ -420,80 +420,80 @@ void Renderer::flush()
         glMultiDrawElementsIndirect(GL_TRIANGLES,
                                     GL_UNSIGNED_INT,
                                     reinterpret_cast<const void*>(static_cast<uintptr_t>(
-                                        alloc.byte_offset)), // expects a void ptr; TODO: is there a better way to do
+                                        alloc.byte_offset_)), // expects a void ptr; TODO: is there a better way to do
                                                              // this? Integer to pointer cast pessimizes optimization
                                                              // opportunities (clang-tidy performance-no-int-to-ptr)
                                     static_cast<GLsizei>(run_count),
                                     0);
-        ++m_frame_stats.draw_calls;
+        ++frame_stats_.draw_calls_;
 
         run_start = run_end;
     }
 
     // clear related state after it's been sent off to gpu
-    m_sort_keys.clear();
-    m_draw_indices.clear();
-    m_draws.clear();
+    sort_keys_.clear();
+    draw_indices_.clear();
+    draws_.clear();
 
     // ending time
     auto t1 = std::chrono::steady_clock::now();
-    m_frame_stats.cpu_flush_ms += std::chrono::duration<float, std::milli>(t1 - t0).count();
+    frame_stats_.cpu_flush_ms_ += std::chrono::duration<float, std::milli>(t1 - t0).count();
 }
 
 void Renderer::end_frame()
 {
     // rotate to next frame's region/frame and reset it
-    m_frame_ring_buffer->next_frame();
-    m_indirect_ring_buffer->next_frame();
+    frame_ring_buffer_->next_frame();
+    indirect_ring_buffer_->next_frame();
 }
 
 void Renderer::apply_pipeline_state(const PipelineState& state) const
 {
     // TODO: look into seeing if its worth it to apply state per-field diffs rather always reapplying entire state
 
-    glUseProgram(state.shader);
+    glUseProgram(state.shader_);
 
-    if (state.enable_blend)
+    if (state.enable_blend_)
         glEnable(GL_BLEND);
     else
         glDisable(GL_BLEND);
 
-    glBlendEquation(blend_equation(state.blend_equation));
+    glBlendEquation(blend_equation(state.blend_equation_));
 
-    glBlendFunc(blend_factor(state.blend_src_factor), blend_factor(state.blend_dst_factor));
+    glBlendFunc(blend_factor(state.blend_src_factor_), blend_factor(state.blend_dst_factor_));
 
-    if (state.enable_depth_test)
+    if (state.enable_depth_test_)
         glEnable(GL_DEPTH_TEST);
     else
         glDisable(GL_DEPTH_TEST);
 
-    if (state.enable_depth_write)
+    if (state.enable_depth_write_)
         glDepthMask(GL_TRUE);
     else
         glDepthMask(GL_FALSE);
 
-    if (state.enable_cull_face)
+    if (state.enable_cull_face_)
         glEnable(GL_CULL_FACE);
     else
         glDisable(GL_CULL_FACE);
 
-    if (state.cull_mode == drz::CullMode::Back)
+    if (state.cull_mode_ == drz::CullMode::Back)
         glCullFace(GL_BACK);
     else
         glCullFace(GL_FRONT);
 
     // TODO
-    if (state.enable_stencil_test)
+    if (state.enable_stencil_test_)
         glEnable(GL_STENCIL_TEST);
     else
         glDisable(GL_STENCIL_TEST);
 
-    if (state.enable_scissor_test)
+    if (state.enable_scissor_test_)
         glEnable(GL_SCISSOR_TEST);
     else
         glDisable(GL_SCISSOR_TEST);
 
-    glScissor(state.scissor_x, state.scissor_y, state.scissor_width, state.scissor_height);
+    glScissor(state.scissor_x_, state.scissor_y_, state.scissor_width_, state.scissor_height_);
 }
 
 void Renderer::blit_to_screen(const RenderTarget& source)
@@ -509,21 +509,21 @@ void Renderer::blit_to_screen(const RenderTarget& source)
                       source.height(), // read region
                       0,
                       0,
-                      m_width,
-                      m_height,            // write region
+                      width_,
+                      height_,            // write region
                       GL_COLOR_BUFFER_BIT, // copy only color TODO: depth?
                       GL_NEAREST);
 
     // state cleanup
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, m_width, m_height);
+    glViewport(0, 0, width_, height_);
 }
 
 void Renderer::set_viewport(int width, int height)
 {
     glViewport(0, 0, width, height);
-    m_width = width;
-    m_height = height;
+    width_ = width;
+    height_ = height;
 }
 
 void Renderer::clear(float r, float g, float b, float a)

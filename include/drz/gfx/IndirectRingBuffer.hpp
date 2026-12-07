@@ -19,8 +19,8 @@ public:
 
     struct Allocation
     {
-        void* ptr; // CPU writable
-        uint32_t byte_offset;
+        void* ptr_; // CPU writable
+        uint32_t byte_offset_;
     };
     Allocation allocate(uint32_t bytes);
 
@@ -29,10 +29,10 @@ public:
 
 private:
     static constexpr uint32_t NUM_FRAMES = 3;
-    uint32_t m_buffer_handle = 0;
-    uint8_t* m_mapped = nullptr;
-    uint32_t m_bytes_per_frame = 0;
-    uint32_t m_cur_frame = 0;
-    uint32_t m_cur_frame_offset = 0;
+    uint32_t buffer_handle_ = 0;
+    uint8_t* mapped_ = nullptr;
+    uint32_t bytes_per_frame_ = 0;
+    uint32_t cur_frame_ = 0;
+    uint32_t cur_frame_offset_ = 0;
 };
 } // namespace drz

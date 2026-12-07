@@ -13,7 +13,7 @@ class Camera
 {
 public:
     Camera() = default;
-    inline Camera(vec3 pos, float yaw_deg, float pitch_deg) : m_pos(pos), m_yaw_deg(yaw_deg), m_pitch_deg(pitch_deg) {}
+    inline Camera(vec3 pos, float yaw_deg, float pitch_deg) : pos_(pos), yaw_deg_(yaw_deg), pitch_deg_(pitch_deg) {}
 
     void set_position(const vec3& pos);
     void set_yaw(float yaw_deg);
@@ -30,15 +30,15 @@ public:
 
     constexpr const vec3& position() const
     {
-        return m_pos;
+        return pos_;
     }
     constexpr float yaw() const
     {
-        return m_yaw_deg;
+        return yaw_deg_;
     }
     constexpr float pitch() const
     {
-        return m_pitch_deg;
+        return pitch_deg_;
     }
 
 
@@ -57,11 +57,11 @@ public:
     mat4 proj(float aspect) const;
 
 private:
-    vec3 m_pos;
-    float m_yaw_deg = 0.0f;
-    float m_pitch_deg = 0.0f;
-    float m_fov_y_deg = 45.0f;
-    float m_near = 0.1f;
-    float m_far = 1000.0f;
+    vec3 pos_;
+    float yaw_deg_ = 0.0f;
+    float pitch_deg_ = 0.0f;
+    float fov_y_deg_ = 45.0f;
+    float near_ = 0.1f;
+    float far_ = 1000.0f;
 };
 } // namespace drz

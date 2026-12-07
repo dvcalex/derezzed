@@ -191,7 +191,7 @@ MeshHandle load_mesh_gltf(const std::string& path, MeshPool& pool)
 
     read_indices(model, model.accessors[primitive.indices], indices);
 
-    drz::MeshDesc desc {.positions = positions, .normals = normals, .uvs = uvs, .indices = indices};
+    drz::MeshDesc desc {.positions_ = positions, .normals_ = normals, .uvs_ = uvs, .indices_ = indices};
     return pool.upload(desc);
 }
 } // namespace drz::model_loader

@@ -10,9 +10,9 @@
 namespace drz
 {
 
-Texture::Texture(const std::string& path) : m_texture_handle(0), m_width(0), m_height(0), m_channels_in_file(0)
+Texture::Texture(const std::string& path) : texture_handle_(0), width_(0), height_(0), channels_in_file_(0)
 {
-    unsigned char* data = stbi_load(path.c_str(), &m_width, &m_height, &m_channels_in_file, 4);
+    unsigned char* data = stbi_load(path.c_str(), &width_, &height_, &channels_in_file_, 4);
 
     if (!data)
     {
@@ -21,63 +21,63 @@ Texture::Texture(const std::string& path) : m_texture_handle(0), m_width(0), m_h
     }
 
     // create texture object
-    glCreateTextures(GL_TEXTURE_2D, 1, &m_texture_handle);
+    glCreateTextures(GL_TEXTURE_2D, 1, &texture_handle_);
 
     // assign tex params
-    glTextureParameteri(m_texture_handle, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTextureParameteri(m_texture_handle, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(m_texture_handle, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTextureParameteri(m_texture_handle, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTextureParameteri(texture_handle_, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTextureParameteri(texture_handle_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTextureParameteri(texture_handle_, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTextureParameteri(texture_handle_, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
-    int max_dimension = std::max(m_width, m_height);
+    int max_dimension = std::max(width_, height_);
     // how many times can the larger dimention half itself (log2)?
     // + 1 since we are counting mip level 0 towards the total count
     // mip levels = floor(log2(max)) + 1
     int mip_levels = static_cast<int>(std::floor(std::log2(static_cast<float>(max_dimension)))) + 1;
 
     // specify storage requirements and reserve space
-    glTextureStorage2D(m_texture_handle, mip_levels, GL_RGBA8, m_width, m_height);
+    glTextureStorage2D(texture_handle_, mip_levels, GL_RGBA8, width_, height_);
 
     // copy data onto that reserved texture space
-    glTextureSubImage2D(m_texture_handle, 0, 0, 0, m_width, m_height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-    glGenerateTextureMipmap(m_texture_handle);
+    glTextureSubImage2D(texture_handle_, 0, 0, 0, width_, height_, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    glGenerateTextureMipmap(texture_handle_);
 
     stbi_image_free(data);
 }
 
 Texture::~Texture()
 {
-    if (m_texture_handle)
-        glDeleteTextures(1, &m_texture_handle);
+    if (texture_handle_)
+        glDeleteTextures(1, &texture_handle_);
 }
 
 Texture::Texture(Texture&& other) noexcept
-    : m_texture_handle(other.m_texture_handle), m_width(other.m_width), m_height(other.m_height),
-      m_channels_in_file(other.m_channels_in_file)
+    : texture_handle_(other.texture_handle_), width_(other.width_), height_(other.height_),
+      channels_in_file_(other.channels_in_file_)
 {
-    other.m_texture_handle = 0;
+    other.texture_handle_ = 0;
 }
 
 Texture& Texture::operator=(Texture&& other) noexcept
 {
     if (this != &other)
     {
-        if (m_texture_handle)
-            glDeleteTextures(1, &m_texture_handle);
+        if (texture_handle_)
+            glDeleteTextures(1, &texture_handle_);
 
-        m_texture_handle = other.m_texture_handle;
-        m_width = other.m_width;
-        m_height = other.m_height;
-        m_channels_in_file = other.m_channels_in_file;
+        texture_handle_ = other.texture_handle_;
+        width_ = other.width_;
+        height_ = other.height_;
+        channels_in_file_ = other.channels_in_file_;
 
-        other.m_texture_handle = 0;
+        other.texture_handle_ = 0;
     }
     return *this;
 }
 
 void Texture::bind(GLuint slot) const
 {
-    glBindTextureUnit(slot, m_texture_handle);
+    glBindTextureUnit(slot, texture_handle_);
 }
 
 } // namespace drz

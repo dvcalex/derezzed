@@ -6,96 +6,96 @@
 
 namespace drz
 {
-RenderTarget::RenderTarget(int width, int height, bool depth) : m_width(width), m_height(height)
+RenderTarget::RenderTarget(int width, int height, bool depth) : width_(width), height_(height)
 {
     assert(width > 0 && height > 0);
 
     // set up framebuffer object
-    glCreateFramebuffers(1, &m_fbo_handle);
+    glCreateFramebuffers(1, &fbo_handle_);
 
     // handle and attach color texture to fbo
     // create texture object
-    glCreateTextures(GL_TEXTURE_2D, 1, &m_color_tex_handle);
+    glCreateTextures(GL_TEXTURE_2D, 1, &color_tex_handle_);
 
     // assign tex params
-    glTextureParameteri(m_color_tex_handle, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTextureParameteri(m_color_tex_handle, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(m_color_tex_handle, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(m_color_tex_handle, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(color_tex_handle_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTextureParameteri(color_tex_handle_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // specify storage requirements and reserve space
-    glTextureStorage2D(m_color_tex_handle, 1, GL_RGBA8, width, height);
+    glTextureStorage2D(color_tex_handle_, 1, GL_RGBA8, width, height);
 
     // attach to fbo
-    glNamedFramebufferTexture(m_fbo_handle, GL_COLOR_ATTACHMENT0, m_color_tex_handle, 0);
+    glNamedFramebufferTexture(fbo_handle_, GL_COLOR_ATTACHMENT0, color_tex_handle_, 0);
 
     // handle and attach depth to fbo
     if (depth)
     {
         // gen and bind texture slot
-        glCreateTextures(GL_TEXTURE_2D, 1, &m_depth_tex_handle);
+        glCreateTextures(GL_TEXTURE_2D, 1, &depth_tex_handle_);
 
         // set texture params
-        glTextureParameteri(m_depth_tex_handle, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTextureParameteri(m_depth_tex_handle, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTextureParameteri(m_depth_tex_handle, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(m_depth_tex_handle, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(depth_tex_handle_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(depth_tex_handle_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTextureParameteri(depth_tex_handle_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(depth_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
         // specify storage requirements and reserve space
-        glTextureStorage2D(m_depth_tex_handle, 1, GL_DEPTH_COMPONENT24, width, height);
+        glTextureStorage2D(depth_tex_handle_, 1, GL_DEPTH_COMPONENT24, width, height);
 
         // attatch to fbo
-        glNamedFramebufferTexture(m_fbo_handle, GL_DEPTH_ATTACHMENT, m_depth_tex_handle, 0);
+        glNamedFramebufferTexture(fbo_handle_, GL_DEPTH_ATTACHMENT, depth_tex_handle_, 0);
     }
 
-    GLenum status = glCheckNamedFramebufferStatus(m_fbo_handle, GL_FRAMEBUFFER);
+    GLenum status = glCheckNamedFramebufferStatus(fbo_handle_, GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE)
         DRZ_LOGF("Framebuffer incomplete with status {}", static_cast<uint32_t>(status));
 }
 
 RenderTarget::~RenderTarget()
 {
-    glDeleteFramebuffers(1, &m_fbo_handle);
-    glDeleteTextures(1, &m_color_tex_handle);
-    glDeleteTextures(1, &m_depth_tex_handle);
+    glDeleteFramebuffers(1, &fbo_handle_);
+    glDeleteTextures(1, &color_tex_handle_);
+    glDeleteTextures(1, &depth_tex_handle_);
 }
 
 RenderTarget::RenderTarget(RenderTarget&& other) noexcept
-    : m_fbo_handle(other.m_fbo_handle), m_color_tex_handle(other.m_color_tex_handle),
-      m_depth_tex_handle(other.m_depth_tex_handle), m_width(other.m_width), m_height(other.m_height)
+    : fbo_handle_(other.fbo_handle_), color_tex_handle_(other.color_tex_handle_),
+      depth_tex_handle_(other.depth_tex_handle_), width_(other.width_), height_(other.height_)
 {
-    other.m_fbo_handle = 0;
-    other.m_color_tex_handle = 0;
-    other.m_depth_tex_handle = 0;
+    other.fbo_handle_ = 0;
+    other.color_tex_handle_ = 0;
+    other.depth_tex_handle_ = 0;
 }
 
 RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept
 {
     if (this != &other)
     {
-        if (m_fbo_handle)
-            glDeleteFramebuffers(1, &m_fbo_handle);
-        if (m_color_tex_handle)
-            glDeleteTextures(1, &m_color_tex_handle);
-        if (m_depth_tex_handle)
-            glDeleteTextures(1, &m_depth_tex_handle);
+        if (fbo_handle_)
+            glDeleteFramebuffers(1, &fbo_handle_);
+        if (color_tex_handle_)
+            glDeleteTextures(1, &color_tex_handle_);
+        if (depth_tex_handle_)
+            glDeleteTextures(1, &depth_tex_handle_);
 
-        m_fbo_handle = other.m_fbo_handle;
-        m_color_tex_handle = other.m_color_tex_handle;
-        m_depth_tex_handle = other.m_depth_tex_handle;
+        fbo_handle_ = other.fbo_handle_;
+        color_tex_handle_ = other.color_tex_handle_;
+        depth_tex_handle_ = other.depth_tex_handle_;
 
-        m_width = other.m_width;
-        m_height = other.m_height;
+        width_ = other.width_;
+        height_ = other.height_;
 
-        other.m_fbo_handle = 0;
-        other.m_color_tex_handle = 0;
-        other.m_depth_tex_handle = 0;
+        other.fbo_handle_ = 0;
+        other.color_tex_handle_ = 0;
+        other.depth_tex_handle_ = 0;
     }
     return *this;
 }
 
 void RenderTarget::bind_color_texture(uint32_t slot) const
 {
-    glBindTextureUnit(slot, m_color_tex_handle);
+    glBindTextureUnit(slot, color_tex_handle_);
 }
 } // namespace drz

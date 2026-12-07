@@ -14,7 +14,7 @@ class BumpAllocator
 public:
     constexpr BumpAllocator() noexcept = default;
 
-    constexpr BumpAllocator(std::byte* base, size_t capacity) noexcept : m_base(base), m_capacity(capacity) {}
+    constexpr BumpAllocator(std::byte* base, size_t capacity) noexcept : base_(base), capacity_(capacity) {}
 
     /**
      * @brief Calculates new head position based on size of allocation, rounded to the next multiple of
@@ -26,36 +26,36 @@ public:
      */
     constexpr std::byte* allocate(size_t bytes, size_t align) noexcept
     {
-        size_t aligned_head = ((m_head + align - 1) / align) * align;
+        size_t aligned_head = ((head_ + align - 1) / align) * align;
 
-        if (aligned_head + bytes > m_capacity)
+        if (aligned_head + bytes > capacity_)
         {
             return nullptr; // not enough space
         }
 
-        std::byte* ptr = m_base + aligned_head;
-        m_head = aligned_head + bytes;
+        std::byte* ptr = base_ + aligned_head;
+        head_ = aligned_head + bytes;
         return ptr;
     }
 
     constexpr void reset() noexcept
     {
-        m_head = 0;
+        head_ = 0;
     }
 
     constexpr size_t bytes_used() const noexcept
     {
-        return m_head;
+        return head_;
     }
 
     constexpr size_t bytes_capacity() const noexcept
     {
-        return m_capacity;
+        return capacity_;
     }
 
 private:
-    std::byte* m_base = nullptr;
-    size_t m_capacity = 0;
-    size_t m_head = 0;
+    std::byte* base_ = nullptr;
+    size_t capacity_ = 0;
+    size_t head_ = 0;
 };
 } // namespace drz

@@ -35,12 +35,12 @@ public:
     // Get program handle for draw calls
     uint32_t handle() const
     {
-        return m_program_id;
+        return program_id_;
     }
 
 private:
-    uint32_t m_program_id = 0;
-    std::unordered_map<std::string, int32_t> m_uniform_location_cache;
+    uint32_t program_id_ = 0;
+    std::unordered_map<std::string, int32_t> uniform_location_cache_;
 
     int32_t get_uniform_location(const std::string& name);
 };

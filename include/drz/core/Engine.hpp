@@ -47,22 +47,22 @@ public:
     void set_mouse_grabbed(bool mouse_grabbed);
 
 private:
-    SDL_Window* m_window = nullptr;
-    int m_width = 0;
-    int m_height = 0;
-    uint64_t m_last_stats_log_ms = 0;
-    uint64_t m_last_time_ms = 0;
-    bool m_quit_requested = false;
+    SDL_Window* window_ = nullptr;
+    int width_ = 0;
+    int height_ = 0;
+    uint64_t last_stats_log_ms_ = 0;
+    uint64_t last_time_ms_ = 0;
+    bool quit_requested_ = false;
 
     // input handling
-    std::array<bool, SDL_SCANCODE_COUNT> m_keys_down {false};
-    std::array<bool, SDL_SCANCODE_COUNT> m_keys_pressed {false};
-    std::array<bool, SDL_SCANCODE_COUNT> m_keys_released {false};
-    std::pair<float, float> m_mouse_pos {0.f, 0.f};
-    std::pair<float, float> m_mouse_delta {0.f, 0.f};
+    std::array<bool, SDL_SCANCODE_COUNT> keys_down_ {false};
+    std::array<bool, SDL_SCANCODE_COUNT> keys_pressed_ {false};
+    std::array<bool, SDL_SCANCODE_COUNT> keys_released_ {false};
+    std::pair<float, float> mouse_pos_ {0.f, 0.f};
+    std::pair<float, float> mouse_delta_ {0.f, 0.f};
 
-    std::unique_ptr<App> m_app;
-    std::unique_ptr<Renderer> m_renderer;
+    std::unique_ptr<App> app_;
+    std::unique_ptr<Renderer> renderer_;
 };
 
 } // namespace drz

@@ -31,8 +31,8 @@ class PumpkinApp : public drz::App
 {
     struct PerDraw
     {
-        mat4 model;
-        vec4 tint;
+        mat4 model_;
+        vec4 tint_;
     };
 
 public:
@@ -40,25 +40,25 @@ public:
 
     void init(drz::Renderer& renderer) override
     {
-        m_pool.emplace(200000, 600000);
+        pool_.emplace(200000, 600000);
 
         const std::string path = res_path("pumpkin.glb");
-        m_mesh = drz::model_loader::load_mesh_gltf(path, *m_pool);
-        if (m_mesh.id == 0)
+        mesh_ = drz::model_loader::load_mesh_gltf(path, *pool_);
+        if (mesh_.id_ == 0)
         {
             DRZ_LOG("mesh load failed");
             return;
         }
 
-        m_shader.emplace(res_path("shaders/cube.vert"), res_path("shaders/cube.frag"));
+        shader_.emplace(res_path("shaders/cube.vert"), res_path("shaders/cube.frag"));
 
         build_scene();
 
-        m_pipeline = renderer.register_state({.shader = m_shader->handle(),
-                                              .enable_depth_test = true,
-                                              .enable_depth_write = true,
-                                              .enable_cull_face = true});
-        renderer.use_mesh_pool(*m_pool);
+        pipeline_ = renderer.register_state({.shader_ = shader_->handle(),
+                                              .enable_depth_test_ = true,
+                                              .enable_depth_write_ = true,
+                                              .enable_cull_face_ = true});
+        renderer.use_mesh_pool(*pool_);
 
         DRZ_LOGF("scene grid: {}x{}={}", GRID, GRID, GRID * GRID);
         DRZ_FLUSH_LOG();
@@ -68,7 +68,7 @@ public:
 
     void update(float dt_ms, double) override
     {
-        m_time_s += dt_ms * 0.001f;
+        time_s_ += dt_ms * 0.001f;
     }
 
     void render(drz::Renderer& renderer) override
@@ -77,29 +77,29 @@ public:
 
         renderer.clear(BG_COLOR.x, BG_COLOR.y, BG_COLOR.z, 1.0f);
 
-        auto [w, h] = m_engine->framebuffer_size();
+        auto [w, h] = engine_->framebuffer_size();
         const mat4 view = glm::lookAt(eye, vec3(0.f, 0.f, 0.f), vec3(0.f, 1.f, 0.f));
         const mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(w) / h, 0.1f, ORBIT_RADIUS * 6.f);
 
-        m_shader->set_uniform("u_view", view);
-        m_shader->set_uniform("u_proj", proj);
+        shader_->set_uniform("u_view", view);
+        shader_->set_uniform("u_proj", proj);
 
-        for (size_t i = 0; i < m_models.size(); ++i)
-            submit_draw(renderer, m_mesh, m_models[i], m_tints[i]);
+        for (size_t i = 0; i < models_.size(); ++i)
+            submit_draw(renderer, mesh_, models_[i], tints_[i]);
     }
 
 private:
     void submit_draw(drz::Renderer& renderer, drz::MeshHandle mesh, const mat4& model, const vec4& tint)
     {
-        const uint32_t index = renderer.push_draw_data(PerDraw {.model = model, .tint = tint});
-        renderer.submit(drz::gen_sort_key(0, m_pipeline),
-                        {.state_id = m_pipeline, .mesh = mesh, .base_instance = index});
+        const uint32_t index = renderer.push_draw_data(PerDraw {.model_ = model, .tint_ = tint});
+        renderer.submit(drz::gen_sort_key(0, pipeline_),
+                        {.state_id_ = pipeline_, .mesh_ = mesh, .base_instance_ = index});
     }
 
     void build_scene()
     {
-        m_models.reserve(GRID * GRID);
-        m_tints.reserve(GRID * GRID);
+        models_.reserve(GRID * GRID);
+        tints_.reserve(GRID * GRID);
 
         std::mt19937 rng(0xD1CE);
         std::uniform_real_distribution<float> yaw_dist(0.f, 6.2831853f);
@@ -116,15 +116,15 @@ private:
                 float jit = jitter(rng);
                 vec4 tint {1.0f + jit, 0.52f + jit * 0.8f, 0.16f + jit * 0.5f, 1.f};
 
-                m_models.push_back(m);
-                m_tints.push_back(tint);
+                models_.push_back(m);
+                tints_.push_back(tint);
             }
         }
     }
 
     vec3 orbit_eye() const
     {
-        const float a = m_time_s * ORBIT_SPEED;
+        const float a = time_s_ * ORBIT_SPEED;
         return vec3(std::cos(a) * ORBIT_RADIUS, ORBIT_HEIGHT + std::sin(a * 2.3f) * 1.5f, std::sin(a) * ORBIT_RADIUS);
     }
 
@@ -135,15 +135,15 @@ private:
     static constexpr float ORBIT_SPEED = 0.4;
     static constexpr vec3 BG_COLOR = vec3(0.05f, 0.06f, 0.08f);
 
-    std::optional<drz::MeshPool> m_pool;
-    drz::MeshHandle m_mesh;
-    std::optional<drz::Shader> m_shader;
-    drz::PipelineStateId m_pipeline = 0;
+    std::optional<drz::MeshPool> pool_;
+    drz::MeshHandle mesh_;
+    std::optional<drz::Shader> shader_;
+    drz::PipelineStateId pipeline_ = 0;
 
-    std::vector<mat4> m_models;
-    std::vector<vec4> m_tints;
+    std::vector<mat4> models_;
+    std::vector<vec4> tints_;
 
-    double m_time_s = 0.0;
+    double time_s_ = 0.0;
 };
 
 drz::App* create_app()

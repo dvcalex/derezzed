@@ -11,19 +11,19 @@ namespace drz
 
 IndirectRingBuffer::IndirectRingBuffer(uint32_t bytes_per_frame)
 {
-    this->m_bytes_per_frame = bytes_per_frame;
+    this->bytes_per_frame_ = bytes_per_frame;
 
-    glCreateBuffers(1, &m_buffer_handle);
-    glNamedBufferStorage(m_buffer_handle,
+    glCreateBuffers(1, &buffer_handle_);
+    glNamedBufferStorage(buffer_handle_,
                          bytes_per_frame * NUM_FRAMES,
                          nullptr,
                          GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT);
-    m_mapped =
-        static_cast<uint8_t*>(glMapNamedBufferRange(m_buffer_handle,
+    mapped_ =
+        static_cast<uint8_t*>(glMapNamedBufferRange(buffer_handle_,
                                                     0,
                                                     bytes_per_frame * NUM_FRAMES,
                                                     GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT));
-    if (!m_mapped)
+    if (!mapped_)
     {
         throw std::runtime_error("Indirect buffer map failed");
     }
@@ -31,39 +31,39 @@ IndirectRingBuffer::IndirectRingBuffer(uint32_t bytes_per_frame)
 
 IndirectRingBuffer::~IndirectRingBuffer()
 {
-    if (m_buffer_handle)
+    if (buffer_handle_)
     {
-        glUnmapNamedBuffer(m_buffer_handle);
-        glDeleteBuffers(1, &m_buffer_handle);
+        glUnmapNamedBuffer(buffer_handle_);
+        glDeleteBuffers(1, &buffer_handle_);
     }
 }
 
 void IndirectRingBuffer::next_frame()
 {
-    m_cur_frame = (m_cur_frame + 1) % NUM_FRAMES;
-    m_cur_frame_offset = 0; // reset bump cursor
+    cur_frame_ = (cur_frame_ + 1) % NUM_FRAMES;
+    cur_frame_offset_ = 0; // reset bump cursor
 }
 
 IndirectRingBuffer::Allocation IndirectRingBuffer::allocate(uint32_t bytes)
 {
-    assert(m_cur_frame_offset + bytes <= m_bytes_per_frame && "indirect ring overflow");
-    uint32_t frame_base = m_cur_frame * m_bytes_per_frame;
+    assert(cur_frame_offset_ + bytes <= bytes_per_frame_ && "indirect ring overflow");
+    uint32_t frame_base = cur_frame_ * bytes_per_frame_;
     Allocation a {
-        .ptr = m_mapped + frame_base + m_cur_frame_offset,
-        .byte_offset = frame_base + m_cur_frame_offset,
+        .ptr_ = mapped_ + frame_base + cur_frame_offset_,
+        .byte_offset_ = frame_base + cur_frame_offset_,
     };
-    m_cur_frame_offset += bytes;
+    cur_frame_offset_ += bytes;
     return a;
 }
 
 uint32_t IndirectRingBuffer::handle() const
 {
-    return m_buffer_handle;
+    return buffer_handle_;
 }
 
 void IndirectRingBuffer::bind() const
 {
-    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_buffer_handle);
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, buffer_handle_);
 }
 
 } // namespace drz

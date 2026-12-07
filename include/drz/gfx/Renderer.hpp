@@ -13,11 +13,11 @@ namespace drz
 {
 struct FrameStats
 {
-    uint32_t submits = 0;    // total draw commands submitted this frame
-    uint32_t draw_calls = 0; // actual glDraws issues
-    uint32_t ssbo_binds = 0;
-    uint32_t state_changes = 0;
-    float cpu_flush_ms = 0.0f; // elapsed time inside flush() this frame
+    uint32_t submits_ = 0;    // total draw commands submitted this frame
+    uint32_t draw_calls_ = 0; // actual glDraws issues
+    uint32_t ssbo_binds_ = 0;
+    uint32_t state_changes_ = 0;
+    float cpu_flush_ms_ = 0.0f; // elapsed time inside flush() this frame
 };
 
 using PipelineStateId = uint32_t;
@@ -54,44 +54,44 @@ enum class CullMode : uint8_t
 
 struct PipelineState
 {
-    uint32_t shader = 0;
+    uint32_t shader_ = 0;
 
     // blend state
-    bool enable_blend = false;
-    BlendSrcFactor blend_src_factor = BlendSrcFactor::One;
-    BlendDstFactor blend_dst_factor = BlendDstFactor::Zero;
-    BlendEquation blend_equation = BlendEquation::Add;
+    bool enable_blend_ = false;
+    BlendSrcFactor blend_src_factor_ = BlendSrcFactor::One;
+    BlendDstFactor blend_dst_factor_ = BlendDstFactor::Zero;
+    BlendEquation blend_equation_ = BlendEquation::Add;
 
     // depth buffer flags
-    bool enable_depth_test = false;
-    bool enable_depth_write = false;
+    bool enable_depth_test_ = false;
+    bool enable_depth_write_ = false;
 
     // face culling
-    bool enable_cull_face = false;
-    CullMode cull_mode = CullMode::Back;
+    bool enable_cull_face_ = false;
+    CullMode cull_mode_ = CullMode::Back;
 
     // stencil buffer flags
-    bool enable_stencil_test = false;
+    bool enable_stencil_test_ = false;
     // TODO
 
     // scissor test
-    bool enable_scissor_test = false;
-    int scissor_x = 0;
-    int scissor_y = 0;
-    int scissor_width = 0;
-    int scissor_height = 0;
+    bool enable_scissor_test_ = false;
+    int scissor_x_ = 0;
+    int scissor_y_ = 0;
+    int scissor_width_ = 0;
+    int scissor_height_ = 0;
 };
 
 inline bool operator==(const PipelineState& lhs, const PipelineState& rhs)
 {
-    return lhs.shader == rhs.shader && lhs.enable_blend == rhs.enable_blend &&
-        lhs.blend_src_factor == rhs.blend_src_factor && lhs.blend_dst_factor == rhs.blend_dst_factor &&
-        lhs.blend_equation == rhs.blend_equation && lhs.enable_depth_test == rhs.enable_depth_test &&
-        lhs.enable_depth_write == rhs.enable_depth_write && lhs.enable_cull_face == rhs.enable_cull_face &&
-        lhs.cull_mode == rhs.cull_mode && lhs.enable_stencil_test == rhs.enable_stencil_test &&
-        lhs.enable_scissor_test == rhs.enable_scissor_test && lhs.scissor_x == rhs.scissor_x &&
-        lhs.scissor_y == rhs.scissor_y && lhs.scissor_width == rhs.scissor_width &&
-        lhs.scissor_height == rhs.scissor_height;
+    return lhs.shader_ == rhs.shader_ && lhs.enable_blend_ == rhs.enable_blend_ &&
+        lhs.blend_src_factor_ == rhs.blend_src_factor_ && lhs.blend_dst_factor_ == rhs.blend_dst_factor_ &&
+        lhs.blend_equation_ == rhs.blend_equation_ && lhs.enable_depth_test_ == rhs.enable_depth_test_ &&
+        lhs.enable_depth_write_ == rhs.enable_depth_write_ && lhs.enable_cull_face_ == rhs.enable_cull_face_ &&
+        lhs.cull_mode_ == rhs.cull_mode_ && lhs.enable_stencil_test_ == rhs.enable_stencil_test_ &&
+        lhs.enable_scissor_test_ == rhs.enable_scissor_test_ && lhs.scissor_x_ == rhs.scissor_x_ &&
+        lhs.scissor_y_ == rhs.scissor_y_ && lhs.scissor_width_ == rhs.scissor_width_ &&
+        lhs.scissor_height_ == rhs.scissor_height_;
 }
 
 inline bool operator!=(const PipelineState& lhs, const PipelineState& rhs)
@@ -103,28 +103,28 @@ class RenderTarget;
 
 struct PassDesc
 {
-    const RenderTarget* rt = nullptr;
-    bool clear_color = false;
-    bool clear_depth = false;
-    float clear_r = 0.f;
-    float clear_g = 0.f;
-    float clear_b = 0.f;
-    float clear_a = 1.f;
+    const RenderTarget* rt_ = nullptr;
+    bool clear_color_ = false;
+    bool clear_depth_ = false;
+    float clear_r_ = 0.f;
+    float clear_g_ = 0.f;
+    float clear_b_ = 0.f;
+    float clear_a_ = 1.f;
 };
 
 struct PassRecord
 {
-    PassDesc desc;
-    bool was_cleared = false;
+    PassDesc desc_;
+    bool was_cleared_ = false;
 };
 
 struct DrawPacket
 {
     // TODO: instance count
-    PipelineStateId state_id = 0;
-    MeshHandle mesh;
-    uint32_t base_instance = 0; // element index
-    uint8_t pass_id = 0;        // unique id for a pass created in renderer
+    PipelineStateId state_id_ = 0;
+    MeshHandle mesh_;
+    uint32_t base_instance_ = 0; // element index
+    uint8_t pass_id_ = 0;        // unique id for a pass created in renderer
 };
 
 inline SortKey gen_sort_key(uint8_t pass, PipelineStateId state, uint32_t depth = 0)
@@ -167,9 +167,9 @@ public:
     {
         constexpr uint32_t stride = (sizeof(T) + 15u) & ~15u; // round up to what would be std430 boundary
 
-        auto slot = m_frame_ring_buffer->allocate_slot(stride);
-        std::memcpy(slot.ptr, &data, sizeof(T));
-        return slot.index;
+        auto slot = frame_ring_buffer_->allocate_slot(stride);
+        std::memcpy(slot.ptr_, &data, sizeof(T));
+        return slot.index_;
     }
 
     void submit(uint8_t pass_id, SortKey key, const DrawPacket& packet);
@@ -190,40 +190,40 @@ public:
 
     void reset_frame_stats()
     {
-        m_frame_stats = {};
+        frame_stats_ = {};
     }
 
     const FrameStats& last_frame_stats() const
     {
-        return m_frame_stats;
+        return frame_stats_;
     }
 
 private:
     void apply_pipeline_state(const PipelineState& state) const;
 
-    int m_width = 0;
-    int m_height = 0;
+    int width_ = 0;
+    int height_ = 0;
 
-    SDL_GLContext m_context = nullptr;
-    FrameStats m_frame_stats;
+    SDL_GLContext context_ = nullptr;
+    FrameStats frame_stats_;
 
-    MeshPool* m_mesh_pool = nullptr;
+    MeshPool* mesh_pool_ = nullptr;
 
-    std::vector<PipelineState> m_states; // all pipeline states where the index is PipelineStateId
-    PipelineState m_last_applied_state;
-    bool m_has_applied_state = false;
+    std::vector<PipelineState> states_; // all pipeline states where the index is PipelineStateId
+    PipelineState last_applied_state_;
+    bool has_applied_state_ = false;
 
-    std::vector<PassRecord> m_passes;
+    std::vector<PassRecord> passes_;
 
-    std::unique_ptr<FrameRingBuffer> m_frame_ring_buffer; // manages per-frame SSBO for draw data
+    std::unique_ptr<FrameRingBuffer> frame_ring_buffer_; // manages per-frame SSBO for draw data
 
-    std::unique_ptr<IndirectRingBuffer> m_indirect_ring_buffer; // manages indirect draw commands
+    std::unique_ptr<IndirectRingBuffer> indirect_ring_buffer_; // manages indirect draw commands
 
     // ### Per-frame buffers cleared in flush() ###
 
-    std::vector<SortKey> m_sort_keys;     // used to sort the draw call orders
-    std::vector<uint32_t> m_perm;         // a permutation of draw_indices sorted by sort_keys
-    std::vector<uint32_t> m_draw_indices; // index into draws
-    std::vector<DrawPacket> m_draws;      // draw data
+    std::vector<SortKey> sort_keys_;     // used to sort the draw call orders
+    std::vector<uint32_t> perm_;         // a permutation of draw_indices sorted by sort_keys
+    std::vector<uint32_t> draw_indices_; // index into draws
+    std::vector<DrawPacket> draws_;      // draw data
 };
 } // namespace drz

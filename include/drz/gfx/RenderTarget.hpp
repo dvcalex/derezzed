@@ -20,31 +20,31 @@ public:
 
     constexpr uint32_t framebuffer_handle() const
     {
-        return m_fbo_handle;
+        return fbo_handle_;
     }
     constexpr uint32_t color_tex_handle() const
     {
-        return m_color_tex_handle;
+        return color_tex_handle_;
     }
     constexpr uint32_t depth_tex_handle() const
     {
-        return m_depth_tex_handle;
+        return depth_tex_handle_;
     }
     constexpr int width() const
     {
-        return m_width;
+        return width_;
     }
     constexpr int height() const
     {
-        return m_height;
+        return height_;
     }
 
     void bind_color_texture(uint32_t slot) const;
 
 private:
-    uint32_t m_fbo_handle = 0;       // frame buffer object handle
-    uint32_t m_color_tex_handle = 0; // color texture handle
-    uint32_t m_depth_tex_handle = 0; // depth texture handle
-    int m_width, m_height;
+    uint32_t fbo_handle_ = 0;       // frame buffer object handle
+    uint32_t color_tex_handle_ = 0; // color texture handle
+    uint32_t depth_tex_handle_ = 0; // depth texture handle
+    int width_, height_;
 };
 } // namespace drz

@@ -21,7 +21,7 @@ class MatrixRain : public drz::App
 public:
     void init(drz::Renderer& renderer) override
     {
-        m_pool.emplace(64, 64);
+        pool_.emplace(64, 64);
 
         constexpr float positions[] = {
             -1.0f,
@@ -49,43 +49,43 @@ public:
         };
         constexpr uint32_t indices[] = {0, 1, 2, 2, 3, 0};
 
-        m_quad = m_pool->upload({
-            .positions = positions,
-            .uvs = uvs,
-            .indices = indices,
+        quad_ = pool_->upload({
+            .positions_ = positions,
+            .uvs_ = uvs,
+            .indices_ = indices,
         });
 
-        m_shader.emplace(res_path("shaders/matrix.vert"), res_path("shaders/matrix.frag"));
+        shader_.emplace(res_path("shaders/matrix.vert"), res_path("shaders/matrix.frag"));
 
-        m_pipeline = renderer.register_state({.shader = m_shader->handle()});
-        renderer.use_mesh_pool(*m_pool);
+        pipeline_ = renderer.register_state({.shader_ = shader_->handle()});
+        renderer.use_mesh_pool(*pool_);
     }
 
     void handle_event(const SDL_Event&) override {}
 
     void update(float, double elapsed) override
     {
-        m_time = static_cast<float>(elapsed);
+        time_ = static_cast<float>(elapsed);
     }
 
     void render(drz::Renderer& renderer) override
     {
         renderer.clear(0.0f, 0.0f, 0.0f, 1.0f);
 
-        auto [w, h] = m_engine->framebuffer_size();
-        m_shader->set_uniform("u_time", m_time);
-        m_shader->set_uniform("u_resolution", glm::vec2(static_cast<float>(w), static_cast<float>(h)));
+        auto [w, h] = engine_->framebuffer_size();
+        shader_->set_uniform("u_time", time_);
+        shader_->set_uniform("u_resolution", glm::vec2(static_cast<float>(w), static_cast<float>(h)));
 
-        renderer.submit(drz::gen_sort_key(0, m_pipeline), {.state_id = m_pipeline, .mesh = m_quad});
+        renderer.submit(drz::gen_sort_key(0, pipeline_), {.state_id_ = pipeline_, .mesh_ = quad_});
     }
 
 private:
-    std::optional<drz::MeshPool> m_pool;
-    drz::MeshHandle m_quad;
-    std::optional<drz::Shader> m_shader;
-    float m_time = 0.0f;
+    std::optional<drz::MeshPool> pool_;
+    drz::MeshHandle quad_;
+    std::optional<drz::Shader> shader_;
+    float time_ = 0.0f;
 
-    drz::PipelineStateId m_pipeline = 0;
+    drz::PipelineStateId pipeline_ = 0;
 };
 
 drz::App* create_app()

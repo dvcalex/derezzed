@@ -24,17 +24,17 @@ public:
 
     int getWidth() const
     {
-        return m_width;
+        return width_;
     }
     int getHeight() const
     {
-        return m_height;
+        return height_;
     }
 
 private:
-    uint32_t m_texture_handle;
-    int m_width, m_height;
-    int m_channels_in_file; // pixel channels
+    uint32_t texture_handle_;
+    int width_, height_;
+    int channels_in_file_; // pixel channels
 };
 
 } // namespace drz

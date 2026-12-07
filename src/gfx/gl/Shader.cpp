@@ -109,18 +109,18 @@ namespace drz
 
 int32_t Shader::get_uniform_location(const std::string& name)
 {
-    if (m_uniform_location_cache.find(name) != m_uniform_location_cache.end())
+    if (uniform_location_cache_.find(name) != uniform_location_cache_.end())
     {
-        return m_uniform_location_cache[name];
+        return uniform_location_cache_[name];
     }
 
-    GLint location = glGetUniformLocation(m_program_id, name.c_str());
+    GLint location = glGetUniformLocation(program_id_, name.c_str());
     if (location == -1)
     {
         std::cout << "Warning: uniform '" << name << "' doesn't exist or was optimized out." << std::endl;
     }
 
-    m_uniform_location_cache[name] = location;
+    uniform_location_cache_[name] = location;
     return location;
 }
 
@@ -148,26 +148,26 @@ Shader::Shader(const std::string& vertex_path, const std::string& fragment_path)
     }
 
     // now create program
-    m_program_id = glCreateProgram();
+    program_id_ = glCreateProgram();
 
     // link
-    glAttachShader(m_program_id, vert_id);
-    glAttachShader(m_program_id, frag_id);
-    glLinkProgram(m_program_id);
+    glAttachShader(program_id_, vert_id);
+    glAttachShader(program_id_, frag_id);
+    glLinkProgram(program_id_);
 
     // check link errors
     GLint result;
-    glGetProgramiv(m_program_id, GL_LINK_STATUS, &result);
+    glGetProgramiv(program_id_, GL_LINK_STATUS, &result);
     if (result == GL_FALSE)
     {
         GLint len;
-        glGetProgramiv(m_program_id, GL_INFO_LOG_LENGTH, &len);
+        glGetProgramiv(program_id_, GL_INFO_LOG_LENGTH, &len);
         std::string message(len, '\0');
-        glGetProgramInfoLog(m_program_id, len, &len, message.data());
+        glGetProgramInfoLog(program_id_, len, &len, message.data());
 
         glDeleteShader(vert_id);
         glDeleteShader(frag_id);
-        glDeleteProgram(m_program_id);
+        glDeleteProgram(program_id_);
 
         throw std::runtime_error("Failed to link shader program:\n" + message);
     }
@@ -180,60 +180,60 @@ Shader::Shader(const std::string& vertex_path, const std::string& fragment_path)
 
 Shader::~Shader()
 {
-    glDeleteProgram(m_program_id);
+    glDeleteProgram(program_id_);
 }
 
 Shader::Shader(Shader&& other) noexcept
-    : m_program_id(other.m_program_id), m_uniform_location_cache(std::move(other.m_uniform_location_cache))
+    : program_id_(other.program_id_), uniform_location_cache_(std::move(other.uniform_location_cache_))
 {
-    other.m_program_id = 0; // prevent gl from releasing program
+    other.program_id_ = 0; // prevent gl from releasing program
 }
 
 Shader& Shader::operator=(Shader&& other) noexcept
 {
     if (this != &other)
     {
-        glDeleteProgram(m_program_id); // release current program
-        m_program_id = other.m_program_id;
-        other.m_program_id = 0; // prevent gl from releasing program
-        m_uniform_location_cache = std::move(other.m_uniform_location_cache);
+        glDeleteProgram(program_id_); // release current program
+        program_id_ = other.program_id_;
+        other.program_id_ = 0; // prevent gl from releasing program
+        uniform_location_cache_ = std::move(other.uniform_location_cache_);
     }
     return *this;
 }
 
 void Shader::set_uniform(const std::string& name, int value)
 {
-    glProgramUniform1i(m_program_id, get_uniform_location(name), value);
+    glProgramUniform1i(program_id_, get_uniform_location(name), value);
 }
 
 void Shader::set_uniform(const std::string& name, float value)
 {
-    glProgramUniform1f(m_program_id, get_uniform_location(name), value);
+    glProgramUniform1f(program_id_, get_uniform_location(name), value);
 }
 
 void Shader::set_uniform(const std::string& name, const glm::vec2& value)
 {
-    glProgramUniform2f(m_program_id, get_uniform_location(name), value.x, value.y);
+    glProgramUniform2f(program_id_, get_uniform_location(name), value.x, value.y);
 }
 
 void Shader::set_uniform(const std::string& name, const glm::vec3& value)
 {
-    glProgramUniform3f(m_program_id, get_uniform_location(name), value.x, value.y, value.z);
+    glProgramUniform3f(program_id_, get_uniform_location(name), value.x, value.y, value.z);
 }
 
 void Shader::set_uniform(const std::string& name, const glm::vec4& value)
 {
-    glProgramUniform4f(m_program_id, get_uniform_location(name), value.x, value.y, value.z, value.w);
+    glProgramUniform4f(program_id_, get_uniform_location(name), value.x, value.y, value.z, value.w);
 }
 
 void Shader::set_uniform(const std::string& name, const glm::mat4& value)
 {
-    glProgramUniformMatrix4fv(m_program_id, get_uniform_location(name), 1, GL_FALSE, glm::value_ptr(value));
+    glProgramUniformMatrix4fv(program_id_, get_uniform_location(name), 1, GL_FALSE, glm::value_ptr(value));
 }
 
 void Shader::set_texture_slot(const std::string& name, uint32_t slot)
 {
-    glProgramUniform1i(m_program_id, get_uniform_location(name), slot);
+    glProgramUniform1i(program_id_, get_uniform_location(name), slot);
 }
 
 } // namespace drz

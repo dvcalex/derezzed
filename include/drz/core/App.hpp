@@ -22,7 +22,7 @@ public:
     virtual void render(Renderer& renderer) = 0;             // Called every frame
 
 protected:
-    Engine* m_engine = nullptr; // non-owning ref to engine
+    Engine* engine_ = nullptr; // non-owning ref to engine
 };
 
 } // namespace drz

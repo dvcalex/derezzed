@@ -32,79 +32,79 @@ Engine::Engine(int initial_width, int initial_height, std::string_view title)
     Renderer::configure_window_attributes();
 
     std::string title_str(title);
-    m_window = SDL_CreateWindow(title_str.c_str(), initial_width, initial_height, Renderer::window_flags());
-    if (!m_window)
+    window_ = SDL_CreateWindow(title_str.c_str(), initial_width, initial_height, Renderer::window_flags());
+    if (!window_)
     {
         throw std::runtime_error(std::string("SDL_CreateWindow: ") + SDL_GetError());
     }
-    SDL_GetWindowSizeInPixels(m_window, &m_width, &m_height); // just ask SDL for size after we init it
+    SDL_GetWindowSizeInPixels(window_, &width_, &height_); // just ask SDL for size after we init it
 
     // ### Init Renderer ###
 
-    m_renderer = std::make_unique<Renderer>(m_window);
+    renderer_ = std::make_unique<Renderer>(window_);
 
     // ### Init App ###
 
-    m_app.reset(create_app());
-    if (!m_app)
+    app_.reset(create_app());
+    if (!app_)
     {
         throw std::runtime_error("create_app() returned nullptr");
     }
 
-    m_app->m_engine = this; // set app's engine ptr before initializing app
-    m_app->init(*m_renderer);
+    app_->engine_ = this; // set app's engine ptr before initializing app
+    app_->init(*renderer_);
 
-    m_last_time_ms = SDL_GetTicks();
+    last_time_ms_ = SDL_GetTicks();
 }
 
 Engine::~Engine()
 {
-    m_app.reset();               // Free GPU resources user app allocated
-    m_renderer.reset();          // Free rendering context from renderer
-    SDL_DestroyWindow(m_window); // Kill window
+    app_.reset();               // Free GPU resources user app allocated
+    renderer_.reset();          // Free rendering context from renderer
+    SDL_DestroyWindow(window_); // Kill window
     SDL_Quit();                  // Finally, kill SDL
 }
 
 void Engine::tick()
 {
-    m_renderer->reset_frame_stats();
+    renderer_->reset_frame_stats();
 
     uint64_t now_time_ms = SDL_GetTicks(); // returns current time in ms
-    float dt_ms = now_time_ms - m_last_time_ms;
+    float dt_ms = now_time_ms - last_time_ms_;
 
     // update with app's update func
-    m_app->update(dt_ms, now_time_ms);
+    app_->update(dt_ms, now_time_ms);
 
     // render with app's render func, pass in renderer for app to submit draw calls
-    m_app->render(*m_renderer);
+    app_->render(*renderer_);
 
     // catch all for stuff that wasnt flushed
-    m_renderer->flush();
+    renderer_->flush();
 
     // finally, rotate buffer
-    m_renderer->end_frame();
+    renderer_->end_frame();
 
     uint64_t now_ms = SDL_GetTicks();
-    if (now_ms - m_last_stats_log_ms >= 250)
+    if (now_ms - last_stats_log_ms_ >= 250)
     {
-        const auto& s = m_renderer->last_frame_stats();
+        const auto& s = renderer_->last_frame_stats();
         DRZ_LOGF("[stats] submits={} draws={} ssbo_binds={} state_changes={} cpu={:.2f}ms",
-                 s.submits,
-                 s.draw_calls,
-                 s.ssbo_binds,
-                 s.state_changes,
-                 s.cpu_flush_ms);
+                 s.submits_,
+                 s.draw_calls_,
+                 s.ssbo_binds_,
+                 s.state_changes_,
+                 s.cpu_flush_ms_);
         DRZ_FLUSH_LOG();
-        m_last_stats_log_ms = now_ms;
+        last_stats_log_ms_ = now_ms;
     }
 
     // clear "edge event" key arrays so that they only track state for this frame
-    m_keys_pressed.fill(false);
-    m_keys_released.fill(false);
-    m_mouse_delta = {0.f, 0.f};
+    keys_pressed_.fill(false);
+    keys_released_.fill(false);
+    mouse_delta_ = {0.f, 0.f};
 
-    SDL_GL_SwapWindow(m_window);  // Swap render buffers
-    m_last_time_ms = now_time_ms; // Set last time for next iteration
+    SDL_GL_SwapWindow(window_);  // Swap render buffers
+    last_time_ms_ = now_time_ms; // Set last time for next iteration
 }
 
 SDL_AppResult Engine::handle_event(const SDL_Event& event)
@@ -116,34 +116,34 @@ SDL_AppResult Engine::handle_event(const SDL_Event& event)
     {
         int w = 0;
         int h = 0;
-        SDL_GetWindowSizeInPixels(m_window, &w, &h);
-        m_renderer->set_viewport(w, h); // update viewport to match new window size
-        m_width = w;
-        m_height = h;
+        SDL_GetWindowSizeInPixels(window_, &w, &h);
+        renderer_->set_viewport(w, h); // update viewport to match new window size
+        width_ = w;
+        height_ = h;
         break;
     }
     case SDL_EVENT_KEY_DOWN:
     {
         auto scancode = event.key.scancode;
-        if (!m_keys_down[scancode])
-            m_keys_pressed[scancode] = true;
-        m_keys_down[scancode] = true;
+        if (!keys_down_[scancode])
+            keys_pressed_[scancode] = true;
+        keys_down_[scancode] = true;
         break;
     }
     case SDL_EVENT_KEY_UP:
     {
         auto scancode = event.key.scancode;
-        if (m_keys_down[scancode])
-            m_keys_released[scancode] = true;
-        m_keys_down[scancode] = false;
+        if (keys_down_[scancode])
+            keys_released_[scancode] = true;
+        keys_down_[scancode] = false;
         break;
     }
     case SDL_EVENT_MOUSE_MOTION:
     {
-        m_mouse_delta.first += event.motion.xrel;
-        m_mouse_delta.second += event.motion.yrel;
-        m_mouse_pos.first = event.motion.x;
-        m_mouse_pos.second = event.motion.y;
+        mouse_delta_.first += event.motion.xrel;
+        mouse_delta_.second += event.motion.yrel;
+        mouse_pos_.first = event.motion.x;
+        mouse_pos_.second = event.motion.y;
         break;
     }
     default:
@@ -151,7 +151,7 @@ SDL_AppResult Engine::handle_event(const SDL_Event& event)
     }
 
     // Forward to user App if they want to handle more stuff
-    m_app->handle_event(event);
+    app_->handle_event(event);
 
     // Handle SDL app quit event (do this at the end so that events reach Engine and App)
     if (event.type == SDL_EVENT_QUIT)
@@ -159,7 +159,7 @@ SDL_AppResult Engine::handle_event(const SDL_Event& event)
         return SDL_APP_SUCCESS;
     }
     // Also do custom event quit and report to SDL
-    if (m_quit_requested)
+    if (quit_requested_)
     {
         return SDL_APP_SUCCESS;
     }
@@ -168,47 +168,47 @@ SDL_AppResult Engine::handle_event(const SDL_Event& event)
 
 void Engine::set_title(std::string_view title)
 {
-    SDL_SetWindowTitle(m_window, std::string(title).c_str());
+    SDL_SetWindowTitle(window_, std::string(title).c_str());
 }
 
 std::pair<int, int> Engine::framebuffer_size() const
 {
-    return {m_width, m_height};
+    return {width_, height_};
 }
 
 void Engine::request_quit()
 {
-    m_quit_requested = true;
+    quit_requested_ = true;
 }
 
 bool Engine::key_down(SDL_Scancode scancode) const
 {
-    return m_keys_down[scancode];
+    return keys_down_[scancode];
 }
 
 bool Engine::key_pressed(SDL_Scancode scancode) const
 {
-    return m_keys_pressed[scancode];
+    return keys_pressed_[scancode];
 }
 
 bool Engine::key_released(SDL_Scancode scancode) const
 {
-    return m_keys_released[scancode];
+    return keys_released_[scancode];
 }
 
 std::pair<float, float> Engine::mouse_delta() const
 {
-    return m_mouse_delta;
+    return mouse_delta_;
 }
 
 std::pair<float, float> Engine::mouse_position() const
 {
-    return m_mouse_pos;
+    return mouse_pos_;
 }
 
 void Engine::set_mouse_grabbed(bool mouse_grabbed)
 {
-    SDL_SetWindowRelativeMouseMode(m_window, mouse_grabbed);
+    SDL_SetWindowRelativeMouseMode(window_, mouse_grabbed);
 }
 
 /*

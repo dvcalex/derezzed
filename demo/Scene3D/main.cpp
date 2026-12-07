@@ -28,7 +28,7 @@ public:
 
     void init(drz::Renderer& renderer) override
     {
-        m_pool.emplace(1024, 1024);
+        pool_.emplace(1024, 1024);
 
         constexpr float positions[] = {
             -0.5f, -0.5f, 0.5f,  0.5f,  -0.5f, 0.5f,  0.5f,  0.5f,  0.5f,  -0.5f, 0.5f,  0.5f,  0.5f,  -0.5f, -0.5f,
@@ -51,59 +51,59 @@ public:
             12, 13, 14, 14, 15, 12, 16, 17, 18, 18, 19, 16, 20, 21, 22, 22, 23, 20,
         };
 
-        drz::MeshDesc cube_description {.positions = positions, .normals = normals, .uvs = uvs, .indices = indices};
-        m_cube = m_pool->upload(cube_description);
+        drz::MeshDesc cube_description {.positions_ = positions, .normals_ = normals, .uvs_ = uvs, .indices_ = indices};
+        cube_ = pool_->upload(cube_description);
 
-        m_shader.emplace(res_path("shaders/cube.vert"), res_path("shaders/cube.frag"));
+        shader_.emplace(res_path("shaders/cube.vert"), res_path("shaders/cube.frag"));
 
         // cube at origin
-        m_models[0] = mat4(1.0f);
+        models_[0] = mat4(1.0f);
 
         // cube floated up and right, and shrunk
-        m_models[1] = glm::translate(mat4(1.0f), vec3(1.8f, 0.9f, 0.0f)) * glm::scale(mat4(1.0f), vec3(0.6f));
+        models_[1] = glm::translate(mat4(1.0f), vec3(1.8f, 0.9f, 0.0f)) * glm::scale(mat4(1.0f), vec3(0.6f));
 
         // cube pushed back and left and rotated 45 deg about y axis
-        m_models[2] = glm::translate(mat4(1.0f), vec3(-1.6f, 0.0f, -1.2f)) *
+        models_[2] = glm::translate(mat4(1.0f), vec3(-1.6f, 0.0f, -1.2f)) *
             glm::rotate(mat4(1.0f), glm::radians(45.0f), vec3(0.0f, 1.0f, 0.0f));
 
-        m_pipeline = renderer.register_state({.shader = m_shader->handle(),
-                                              .enable_depth_test = true,
-                                              .enable_depth_write = true,
-                                              .enable_cull_face = true});
-        renderer.use_mesh_pool(*m_pool);
+        pipeline_ = renderer.register_state({.shader_ = shader_->handle(),
+                                              .enable_depth_test_ = true,
+                                              .enable_depth_write_ = true,
+                                              .enable_cull_face_ = true});
+        renderer.use_mesh_pool(*pool_);
     }
 
     void render(drz::Renderer& renderer) override
     {
         renderer.clear(0.08f, 0.08f, 0.1f, 1.0f);
 
-        auto [w, h] = m_engine->framebuffer_size();
+        auto [w, h] = engine_->framebuffer_size();
         const mat4 view = glm::lookAt(vec3(3.f, 3.f, 5.f), vec3(0.f, 0.f, 0.f), vec3(0.f, 1.f, 0.f));
         const mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(w) / h, 0.1f, 100.f);
 
-        m_shader->set_uniform("u_view", view);
-        m_shader->set_uniform("u_proj", proj);
+        shader_->set_uniform("u_view", view);
+        shader_->set_uniform("u_proj", proj);
 
         for (int i = 0; i < 3; ++i)
         {
-            const uint32_t index = renderer.push_draw_data(PerDraw {.model = m_models[i]});
-            renderer.submit(drz::gen_sort_key(0, m_pipeline),
-                            {.state_id = m_pipeline, .mesh = m_cube, .base_instance = index});
+            const uint32_t index = renderer.push_draw_data(PerDraw {.model_ = models_[i]});
+            renderer.submit(drz::gen_sort_key(0, pipeline_),
+                            {.state_id_ = pipeline_, .mesh_ = cube_, .base_instance_ = index});
         }
     }
 
 private:
     struct PerDraw
     {
-        glm::mat4 model;
+        glm::mat4 model_;
     };
     static_assert(sizeof(PerDraw) == 64);
 
-    std::optional<drz::MeshPool> m_pool;
-    drz::MeshHandle m_cube;
-    std::optional<drz::Shader> m_shader;
-    drz::PipelineStateId m_pipeline = 0;
-    mat4 m_models[3]; // 3 cubes in different spots
+    std::optional<drz::MeshPool> pool_;
+    drz::MeshHandle cube_;
+    std::optional<drz::Shader> shader_;
+    drz::PipelineStateId pipeline_ = 0;
+    mat4 models_[3]; // 3 cubes in different spots
 };
 
 drz::App* create_app()
