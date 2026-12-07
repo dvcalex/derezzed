@@ -332,8 +332,10 @@ void Renderer::submit(uint8_t pass_id, SortKey key, const DrawPacket& packet)
     // index is at end of current draws vector
     draw_indices_.push_back(static_cast<uint32_t>(draws_.size()));
     // now add actual packet
-    draws_.push_back(
-        {.state_id_ = packet.state_id_, .mesh_ = packet.mesh_, .base_instance_ = packet.base_instance_, .pass_id_ = pass_id});
+    draws_.push_back({.state_id_ = packet.state_id_,
+                      .mesh_ = packet.mesh_,
+                      .base_instance_ = packet.base_instance_,
+                      .pass_id_ = pass_id});
     ++frame_stats_.submits_;
 }
 
@@ -364,6 +366,7 @@ void Renderer::flush()
 
     // loop through draw commands
     const size_t N = perm_.size();
+    uint8_t current_pass_id = 255; // sentinel
     for (uint32_t run_start = 0; run_start < N;)
     {
         // get draw data ref, state id, and pass for this initial draw command
@@ -379,6 +382,50 @@ void Renderer::flush()
             ++run_end;
         }
         const size_t run_count = run_end - run_start; // range of draw commands with the same state
+
+
+        // handle binding rt for the first pass...
+        PassRecord& head_pass_record = passes_[head_pass_id];
+        // check if we've already set it
+        if (current_pass_id != head_pass_id)
+        {
+            // bind initial pass' rt
+            bind_target(head_pass_record.desc_.rt_);
+            current_pass_id = head_pass_id;
+        }
+
+        // handle clearing pass
+        // if the pass was not cleared and our flags tell us to clear
+        if (!head_pass_record.was_cleared_ &&
+            (head_pass_record.desc_.clear_color_ || head_pass_record.desc_.clear_depth_))
+        {
+            glDisable(GL_SCISSOR_TEST); // leftover scissor from a prior pass must not clip the clear
+
+            // set the clear color
+            glClearColor(head_pass_record.desc_.clear_r_,
+                         head_pass_record.desc_.clear_g_,
+                         head_pass_record.desc_.clear_b_,
+                         head_pass_record.desc_.clear_a_);
+
+            // accumulate the opengl bit flags depending on our pass' flags
+            GLbitfield bits = 0;
+            if (head_pass_record.desc_.clear_color_)
+            {
+                bits |= GL_COLOR_BUFFER_BIT;
+            }
+            if (head_pass_record.desc_.clear_depth_)
+            {
+                bits |= GL_DEPTH_BUFFER_BIT;
+            }
+
+            // clear for whatever flags we set
+            glClear(bits);
+
+            // raw glDisable above messes with state tracking, so force reapply here
+            has_applied_state_ = false;
+        }
+        head_pass_record.was_cleared_ = true;
+
 
         const PipelineState& cur_pipeline = states_[head_state_id];
 
@@ -421,8 +468,8 @@ void Renderer::flush()
                                     GL_UNSIGNED_INT,
                                     reinterpret_cast<const void*>(static_cast<uintptr_t>(
                                         alloc.byte_offset_)), // expects a void ptr; TODO: is there a better way to do
-                                                             // this? Integer to pointer cast pessimizes optimization
-                                                             // opportunities (clang-tidy performance-no-int-to-ptr)
+                                                              // this? Integer to pointer cast pessimizes optimization
+                                                              // opportunities (clang-tidy performance-no-int-to-ptr)
                                     static_cast<GLsizei>(run_count),
                                     0);
         ++frame_stats_.draw_calls_;
@@ -445,6 +492,10 @@ void Renderer::end_frame()
     // rotate to next frame's region/frame and reset it
     frame_ring_buffer_->next_frame();
     indirect_ring_buffer_->next_frame();
+
+    // handle pass records
+    for (PassRecord& record : passes_)
+        record.was_cleared_ = false;
 }
 
 void Renderer::apply_pipeline_state(const PipelineState& state) const
@@ -510,7 +561,7 @@ void Renderer::blit_to_screen(const RenderTarget& source)
                       0,
                       0,
                       width_,
-                      height_,            // write region
+                      height_,             // write region
                       GL_COLOR_BUFFER_BIT, // copy only color TODO: depth?
                       GL_NEAREST);
 

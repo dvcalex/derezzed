@@ -157,9 +157,6 @@ public:
     // Declare a new persistent render pass. Call once like an init function.
     uint8_t declare_pass(const PassDesc& pass_desc);
 
-    // Tell the renderer where to render to. If nullptr, render to window's backbuffer.
-    void bind_target(const RenderTarget* target);
-
     // Add a new pipeline state to the states list. Returns an id to that state.
     PipelineStateId register_state(const PipelineState& state);
 
@@ -186,7 +183,6 @@ public:
     // Called by Engine on window resize.
     void set_viewport(int width, int height);
 
-    void clear(float r, float g, float b, float a);
 
     void reset_frame_stats()
     {
@@ -199,6 +195,13 @@ public:
     }
 
 private:
+    // Tell the renderer where to render to. If nullptr, render to window's backbuffer.
+    void bind_target(const RenderTarget* target);
+
+    // Clear the currently binded target's color and depth
+    void clear(float r, float g, float b, float a);
+
+
     void apply_pipeline_state(const PipelineState& state) const;
 
     int width_ = 0;
