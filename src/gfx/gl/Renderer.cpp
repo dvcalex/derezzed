@@ -325,6 +325,8 @@ PipelineStateId Renderer::register_state(const PipelineState& state_to_register)
 
 void Renderer::submit(uint8_t pass_id, SortKey key, const DrawPacket& packet)
 {
+    assert(pass_id < m_passes.size() && "pass_id index is out of range, submitted to an undeclared pass");
+
     // add draw's sort key
     m_sort_keys.push_back(key);
     // index is at end of current draws vector
@@ -364,13 +366,15 @@ void Renderer::flush()
     const size_t N = m_perm.size();
     for (uint32_t run_start = 0; run_start < N;)
     {
-        // get draw data ref and id for this draw command
+        // get draw data ref, state id, and pass for this initial draw command
         const DrawPacket& head_packt = m_draws[m_draw_indices[m_perm[run_start]]];
         const PipelineStateId head_state_id = head_packt.state_id;
+        const uint8_t head_pass_id = head_packt.pass_id;
 
         // get range of draw commands that have the same pipeline state as our current one
         size_t run_end = run_start + 1;
-        while (run_end < N && m_draws[m_draw_indices[m_perm[run_end]]].state_id == head_state_id)
+        while (run_end < N && m_draws[m_draw_indices[m_perm[run_end]]].state_id == head_state_id &&
+               m_draws[m_draw_indices[m_perm[run_end]]].pass_id == head_pass_id)
         {
             ++run_end;
         }
