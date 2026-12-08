@@ -18,6 +18,8 @@ public:
     RenderTarget(RenderTarget&& other) noexcept;
     RenderTarget& operator=(RenderTarget&& other) noexcept;
 
+    void resize(int width, int height);
+
     constexpr uint32_t framebuffer_handle() const
     {
         return fbo_handle_;

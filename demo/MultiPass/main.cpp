@@ -1,3 +1,4 @@
+#include "SDL3/SDL_events.h"
 #include "drz/core/Engine.hpp"
 #include "drz/core/App.hpp"
 #include "drz/core/Camera.hpp"
@@ -80,7 +81,14 @@ public:
         });
     }
 
-    void handle_event(const SDL_Event& event) override {}
+    void handle_event(const SDL_Event& event) override
+    {
+        if (event.type == SDL_EVENT_WINDOW_RESIZED)
+        {
+            auto [w, h] = engine_->framebuffer_size();
+            rt_->resize(w, h);
+        }
+    }
 
     void update(float dt_ms, double elapsed_ms) override
     {

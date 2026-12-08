@@ -93,4 +93,20 @@ RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept
     }
     return *this;
 }
+
+void RenderTarget::resize(int width, int height)
+{
+    if (width == width_ && height == height_)
+        return;
+
+    assert(width > 0 && height > 0); // make sure no UB
+
+    // adjust in-place without changing the handles or anything
+    glTextureStorage2D(color_tex_handle_, 1, GL_RGBA8, width, height);
+    if (depth_tex_handle_ != 0)
+        glTextureStorage2D(depth_tex_handle_, 1, GL_DEPTH_COMPONENT24, width, height);
+
+    width_ = width;
+    height_ = height;
+}
 } // namespace drz
