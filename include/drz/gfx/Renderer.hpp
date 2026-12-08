@@ -201,10 +201,6 @@ private:
     // Tell the renderer where to render to. If nullptr, render to window's backbuffer.
     void bind_target(const RenderTarget* target);
 
-    // Clear the currently binded target's color and depth
-    void clear(float r, float g, float b, float a);
-
-
     void apply_pipeline_state(const PipelineState& state) const;
 
     int width_ = 0;

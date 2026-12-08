@@ -303,6 +303,7 @@ void Renderer::bind_target(const RenderTarget* target)
     }
     else
     {
+        // set to default framebuffer
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, width_, height_);
     }
@@ -580,11 +581,5 @@ void Renderer::set_viewport(int width, int height)
     glViewport(0, 0, width, height);
     width_ = width;
     height_ = height;
-}
-
-void Renderer::clear(float r, float g, float b, float a)
-{
-    glClearColor(r, g, b, a);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 } // namespace drz
