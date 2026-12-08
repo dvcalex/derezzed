@@ -121,10 +121,8 @@ struct PassRecord
 struct DrawPacket
 {
     // TODO: instance count
-    PipelineStateId state_id_ = 0;
     MeshHandle mesh_;
     uint32_t base_instance_ = 0; // element index
-    uint8_t pass_id_ = 0;        // unique id for a pass created in renderer
 };
 
 inline SortKey gen_sort_key(uint8_t pass, PipelineStateId state, uint32_t depth = 0)

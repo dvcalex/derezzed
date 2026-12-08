@@ -64,9 +64,9 @@ public:
 
         // Renderer registration
         pipeline_ = renderer.register_state({.shader_ = shader_->handle(),
-                                              .enable_depth_test_ = true,
-                                              .enable_depth_write_ = true,
-                                              .enable_cull_face_ = true});
+                                             .enable_depth_test_ = true,
+                                             .enable_depth_write_ = true,
+                                             .enable_cull_face_ = true});
         renderer.use_mesh_pool(*pool_);
     }
 
