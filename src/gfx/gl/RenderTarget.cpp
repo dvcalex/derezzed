@@ -24,7 +24,9 @@ RenderTarget::RenderTarget(int width, int height, bool depth) : width_(width), h
     glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // specify storage requirements and reserve space
-    glTextureStorage2D(color_tex_handle_, 1, GL_RGBA8, width, height);
+    glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
 
     // attach to fbo
     glNamedFramebufferTexture(fbo_handle_, GL_COLOR_ATTACHMENT0, color_tex_handle_, 0);
@@ -42,7 +44,9 @@ RenderTarget::RenderTarget(int width, int height, bool depth) : width_(width), h
         glTextureParameteri(depth_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
         // specify storage requirements and reserve space
-        glTextureStorage2D(depth_tex_handle_, 1, GL_DEPTH_COMPONENT24, width, height);
+        glBindTexture(GL_TEXTURE_2D, depth_tex_handle_);
+        glTexImage2D(
+            GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
 
         // attatch to fbo
         glNamedFramebufferTexture(fbo_handle_, GL_DEPTH_ATTACHMENT, depth_tex_handle_, 0);
@@ -102,9 +106,15 @@ void RenderTarget::resize(int width, int height)
     assert(width > 0 && height > 0); // make sure no UB
 
     // adjust in-place without changing the handles or anything
-    glTextureStorage2D(color_tex_handle_, 1, GL_RGBA8, width, height);
+    glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     if (depth_tex_handle_ != 0)
-        glTextureStorage2D(depth_tex_handle_, 1, GL_DEPTH_COMPONENT24, width, height);
+    {
+        glBindTexture(GL_TEXTURE_2D, depth_tex_handle_);
+        glTexImage2D(
+            GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    }
+
 
     width_ = width;
     height_ = height;
