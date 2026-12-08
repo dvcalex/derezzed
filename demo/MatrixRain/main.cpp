@@ -70,8 +70,6 @@ public:
 
     void render(drz::Renderer& renderer) override
     {
-        renderer.clear(0.0f, 0.0f, 0.0f, 1.0f);
-
         auto [w, h] = engine_->framebuffer_size();
         shader_->set_uniform("u_time", time_);
         shader_->set_uniform("u_resolution", glm::vec2(static_cast<float>(w), static_cast<float>(h)));
