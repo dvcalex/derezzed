@@ -391,6 +391,7 @@ void Renderer::flush()
 
 
         // handle binding rt for the first pass...
+        assert(head_pass_id < passes_.size() && "draw submitted without a declared pass");
         PassRecord& head_pass_record = passes_[head_pass_id];
         // check if we've already set it
         if (current_pass_id != head_pass_id)
