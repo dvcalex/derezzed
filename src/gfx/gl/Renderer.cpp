@@ -323,19 +323,17 @@ PipelineStateId Renderer::register_state(const PipelineState& state_to_register)
     return static_cast<PipelineStateId>(states_.size() - 1);
 }
 
-void Renderer::submit(uint8_t pass_id, SortKey key, const DrawPacket& packet)
+void Renderer::submit(SortKey key, const DrawPacket& packet)
 {
-    assert(pass_id < passes_.size() && "pass_id index is out of range, submitted to an undeclared pass");
-
     // add draw's sort key
     sort_keys_.push_back(key);
+
     // index is at end of current draws vector
     draw_indices_.push_back(static_cast<uint32_t>(draws_.size()));
+
     // now add actual packet
-    draws_.push_back({.state_id_ = packet.state_id_,
-                      .mesh_ = packet.mesh_,
-                      .base_instance_ = packet.base_instance_,
-                      .pass_id_ = pass_id});
+    draws_.push_back(packet);
+
     ++frame_stats_.submits_;
 }
 

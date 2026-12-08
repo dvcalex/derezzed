@@ -167,7 +167,7 @@ public:
         return slot.index_;
     }
 
-    void submit(uint8_t pass_id, SortKey key, const DrawPacket& packet);
+    void submit(SortKey key, const DrawPacket& packet);
 
     // Flush current draw commands buffer and make draw calls.
     void flush();
