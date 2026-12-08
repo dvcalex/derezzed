@@ -59,6 +59,16 @@ public:
 
         pipeline_ = renderer.register_state({.shader_ = shader_->handle()});
         renderer.use_mesh_pool(*pool_);
+
+        pass_ = renderer.declare_pass({
+            .rt_ = nullptr, // default window backbuffer
+            .clear_color_ = true,
+            .clear_depth_ = false,
+            .clear_r_ = 0.f,
+            .clear_g_ = 0.f,
+            .clear_b_ = 0.f,
+            .clear_a_ = 1.f,
+        });
     }
 
     void handle_event(const SDL_Event&) override {}
@@ -74,7 +84,7 @@ public:
         shader_->set_uniform("u_time", time_);
         shader_->set_uniform("u_resolution", glm::vec2(static_cast<float>(w), static_cast<float>(h)));
 
-        renderer.submit(drz::gen_sort_key(0, pipeline_), {.state_id_ = pipeline_, .mesh_ = quad_});
+        renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = quad_});
     }
 
 private:
@@ -84,6 +94,7 @@ private:
     float time_ = 0.0f;
 
     drz::PipelineStateId pipeline_ = 0;
+    uint8_t pass_ = 0;
 };
 
 drz::App* create_app()

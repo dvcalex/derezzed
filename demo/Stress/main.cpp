@@ -44,6 +44,7 @@ private:
     std::vector<drz::Shader> shaders_;
 
     std::array<drz::PipelineStateId, 3> pipelines_ {};
+    uint8_t pass_ = 0;
 
     // SoA per-quad data
     std::vector<glm::vec2> offsets_;
@@ -117,6 +118,16 @@ public:
             pipelines_[s] = renderer.register_state({.shader_ = shaders_[s].handle()});
         }
         renderer.use_mesh_pool(*pool_);
+
+        pass_ = renderer.declare_pass({
+            .rt_ = nullptr, // default window backbuffer
+            .clear_color_ = true,
+            .clear_depth_ = false,
+            .clear_r_ = 0.f,
+            .clear_g_ = 0.f,
+            .clear_b_ = 0.f,
+            .clear_a_ = 1.f,
+        });
     }
 
     void handle_event(const SDL_Event&) override {}
@@ -124,8 +135,6 @@ public:
 
     void render(drz::Renderer& renderer) override
     {
-        renderer.clear(0.05f, 0.05f, 0.08f, 1.0f);
-
         for (size_t i = 0; i < quad_count; ++i)
         {
             drz::PipelineStateId pid = pipelines_[shader_idx_[i]];
@@ -137,7 +146,7 @@ public:
                 .tint_ = tints_[i],
             });
 
-            renderer.submit(drz::gen_sort_key(0, pid), {.state_id_ = pid, .mesh_ = quad_, .base_instance_ = index});
+            renderer.submit(drz::gen_sort_key(pass_, pid), {.mesh_ = quad_, .base_instance_ = index});
         }
     }
 };
