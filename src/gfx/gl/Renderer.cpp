@@ -310,6 +310,7 @@ void Renderer::bind_target(const RenderTarget* target)
 
 PipelineStateId Renderer::register_state(const PipelineState& state_to_register)
 {
+    // Compare currently registered states to the state we have
     for (size_t i = 0; i < states_.size(); ++i)
     {
         // if state is already registered, dont add it since we only want unique pipeline states
@@ -318,8 +319,10 @@ PipelineStateId Renderer::register_state(const PipelineState& state_to_register)
             return static_cast<PipelineStateId>(i);
         }
     }
-    // add state and return
+    // add state
     states_.push_back(state_to_register);
+
+    // return its index as an id
     return static_cast<PipelineStateId>(states_.size() - 1);
 }
 

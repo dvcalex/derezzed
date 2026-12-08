@@ -125,9 +125,14 @@ struct DrawPacket
     uint32_t base_instance_ = 0; // element index
 };
 
-inline SortKey gen_sort_key(uint8_t pass, PipelineStateId state, uint32_t depth = 0)
+inline SortKey gen_sort_key(uint8_t pass, PipelineStateId state, uint32_t order = 0)
 {
-    return (uint64_t(pass) << 56) | ((uint64_t(state) & 0xFFFFFFull) << 32) | uint64_t(depth); // :(
+    // Idea: pack a pass #, unique state id, and order for optional explicit depth/transparency ordering
+    // - pass is uint8_t (range 0-255) and is shifted all the way left.
+    // - state is uint32_t but is masked by 0b111111111111111111111111 so its width becomes 24 bits and shift left 32
+    // bits (64 - 8 - 24 = 32 bit shift)
+    // - order is uint32_t at the very end.
+    return (uint64_t(pass) << 56) | ((uint64_t(state) & 0b111111111111111111111111) << 32) | uint64_t(order);
 }
 
 
