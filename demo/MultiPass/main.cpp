@@ -79,6 +79,67 @@ public:
             .clear_b_ = 0.08f,
             .clear_a_ = 1.0f,
         });
+
+        // ### post process setup ###
+
+        // fullscreen triangle
+        constexpr float tri_pos[] = {
+            -1.f,
+            -1.f,
+            0.f,
+            3.f,
+            -1.f,
+            0.f,
+            -1.f,
+            3.f,
+            0.f,
+        };
+        constexpr float tri_normals[] = {
+            0.f,
+            0.f,
+            1.f,
+            0.f,
+            0.f,
+            1.f,
+            0.f,
+            0.f,
+            1.f,
+        };
+        constexpr float tri_uvs[] = {
+            0.f,
+            0.f,
+            2.f,
+            0.f,
+            0.f,
+            2.f,
+        };
+        constexpr uint32_t tri_indices[] = {0, 1, 2};
+
+        post_quad_ = pool_->upload({
+            .positions_ = tri_pos,
+            .normals_ = tri_normals,
+            .uvs_ = tri_uvs,
+            .indices_ = tri_indices,
+        });
+
+        post_shader_.emplace(res_path("shaders/post.vert"), res_path("shaders/post.frag"));
+        post_shader_->set_texture_slot("u_rt", 0);
+
+        post_pipeline_ = renderer.register_state({.shader_handle_ = post_shader_->handle(),
+                                                  .texture_handles_ = {rt_->color_tex_handle()},
+                                                  .enable_depth_test_ = false,
+                                                  .enable_depth_write_ = false,
+                                                  .enable_cull_face_ = true});
+
+        post_pass_ = renderer.declare_pass({
+            .rt_ = nullptr,
+            .clear_color_ = true,
+            .clear_depth_ = true,
+            .clear_r_ = 0.f,
+            .clear_g_ = 0.f,
+            .clear_b_ = 0.f,
+            .clear_a_ = 1.0f,
+        });
     }
 
     void handle_event(const SDL_Event& event) override
@@ -97,11 +158,8 @@ public:
 
     void render(drz::Renderer& renderer) override
     {
-        // copy last frame's contents to screen
-        renderer.blit_to_screen(*rt_);
-
-        auto [w, h] = engine_->framebuffer_size();
         shader_->set_uniform("u_view", camera_->view());
+        auto [w, h] = engine_->framebuffer_size();
         shader_->set_uniform("u_proj", camera_->proj(static_cast<float>(w) / static_cast<float>(h)));
         shader_->set_uniform("u_camera_pos", camera_->position());
         shader_->set_uniform("u_light_pos", vec3(2.f, 3.f, 2.f));
@@ -109,6 +167,8 @@ public:
 
         const uint32_t base_instance_index = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
         renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = mesh_, .base_instance_ = base_instance_index});
+
+        // renderer.submit(drz::gen_sort_key(post_pass_, post_pipeline_), {.mesh_ = post_quad_});
     }
 
 private:
@@ -116,11 +176,14 @@ private:
     drz::MeshHandle mesh_;
     std::optional<drz::Shader> shader_;
     std::optional<drz::Texture> albedo_tex_;
-
     drz::PipelineStateId pipeline_ = 0;
     uint8_t pass_ = 0;
 
+    drz::MeshHandle post_quad_;
+    std::optional<drz::Shader> post_shader_;
     std::optional<drz::RenderTarget> rt_;
+    drz::PipelineStateId post_pipeline_ = 0;
+    uint8_t post_pass_ = 0;
 
     std::optional<drz::Camera> camera_;
     std::optional<drz::FPSCameraController> camera_cont_;
