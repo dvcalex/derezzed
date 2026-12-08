@@ -115,7 +115,7 @@ public:
 
         for (size_t s = 0; s < shaders_.size(); ++s)
         {
-            pipelines_[s] = renderer.register_state({.shader_ = shaders_[s].handle()});
+            pipelines_[s] = renderer.register_state({.shader_handle_ = shaders_[s].handle()});
         }
         renderer.use_mesh_pool(*pool_);
 

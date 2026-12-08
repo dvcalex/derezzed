@@ -57,13 +57,13 @@ public:
         shader_.emplace(res_path("shaders/lit_cube.vert"), res_path("shaders/lit_cube.frag"));
         albedo_tex_.emplace(res_path("cereal.png"));
         shader_->set_texture_slot("u_albedo", 0);
-        albedo_tex_->bind(0);
 
         camera_.emplace(vec3(0.f, 2.f, 13.f), 0.f, -15.f); // setup camera
         camera_cont_.emplace(*camera_, *engine_, 0.04f, 0.15f);
 
         // Renderer registration
-        pipeline_ = renderer.register_state({.shader_ = shader_->handle(),
+        pipeline_ = renderer.register_state({.shader_handle_ = shader_->handle(),
+                                             .texture_handles_ = {albedo_tex_->handle()},
                                              .enable_depth_test_ = true,
                                              .enable_depth_write_ = true,
                                              .enable_cull_face_ = true});

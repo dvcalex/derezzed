@@ -57,7 +57,7 @@ public:
 
         shader_.emplace(res_path("shaders/matrix.vert"), res_path("shaders/matrix.frag"));
 
-        pipeline_ = renderer.register_state({.shader_ = shader_->handle()});
+        pipeline_ = renderer.register_state({.shader_handle_ = shader_->handle()});
         renderer.use_mesh_pool(*pool_);
 
         pass_ = renderer.declare_pass({

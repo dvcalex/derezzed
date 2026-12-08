@@ -54,7 +54,9 @@ enum class CullMode : uint8_t
 
 struct PipelineState
 {
-    uint32_t shader_ = 0;
+    // object handles
+    uint32_t shader_handle_ = 0;
+    std::vector<uint32_t> texture_handles_ {};
 
     // blend state
     bool enable_blend_ = false;
@@ -84,14 +86,14 @@ struct PipelineState
 
 inline bool operator==(const PipelineState& lhs, const PipelineState& rhs)
 {
-    return lhs.shader_ == rhs.shader_ && lhs.enable_blend_ == rhs.enable_blend_ &&
-        lhs.blend_src_factor_ == rhs.blend_src_factor_ && lhs.blend_dst_factor_ == rhs.blend_dst_factor_ &&
-        lhs.blend_equation_ == rhs.blend_equation_ && lhs.enable_depth_test_ == rhs.enable_depth_test_ &&
-        lhs.enable_depth_write_ == rhs.enable_depth_write_ && lhs.enable_cull_face_ == rhs.enable_cull_face_ &&
-        lhs.cull_mode_ == rhs.cull_mode_ && lhs.enable_stencil_test_ == rhs.enable_stencil_test_ &&
-        lhs.enable_scissor_test_ == rhs.enable_scissor_test_ && lhs.scissor_x_ == rhs.scissor_x_ &&
-        lhs.scissor_y_ == rhs.scissor_y_ && lhs.scissor_width_ == rhs.scissor_width_ &&
-        lhs.scissor_height_ == rhs.scissor_height_;
+    return lhs.shader_handle_ == rhs.shader_handle_ && lhs.texture_handles_ == rhs.texture_handles_ &&
+        lhs.enable_blend_ == rhs.enable_blend_ && lhs.blend_src_factor_ == rhs.blend_src_factor_ &&
+        lhs.blend_dst_factor_ == rhs.blend_dst_factor_ && lhs.blend_equation_ == rhs.blend_equation_ &&
+        lhs.enable_depth_test_ == rhs.enable_depth_test_ && lhs.enable_depth_write_ == rhs.enable_depth_write_ &&
+        lhs.enable_cull_face_ == rhs.enable_cull_face_ && lhs.cull_mode_ == rhs.cull_mode_ &&
+        lhs.enable_stencil_test_ == rhs.enable_stencil_test_ && lhs.enable_scissor_test_ == rhs.enable_scissor_test_ &&
+        lhs.scissor_x_ == rhs.scissor_x_ && lhs.scissor_y_ == rhs.scissor_y_ &&
+        lhs.scissor_width_ == rhs.scissor_width_ && lhs.scissor_height_ == rhs.scissor_height_;
 }
 
 inline bool operator!=(const PipelineState& lhs, const PipelineState& rhs)

@@ -509,7 +509,12 @@ void Renderer::apply_pipeline_state(const PipelineState& state) const
 {
     // TODO: look into seeing if its worth it to apply state per-field diffs rather always reapplying entire state
 
-    glUseProgram(state.shader_);
+    glUseProgram(state.shader_handle_);
+
+    for (size_t slot = 0; slot < state.texture_handles_.size(); slot++)
+    {
+        glBindTextureUnit(static_cast<uint32_t>(slot), state.texture_handles_[slot]);
+    }
 
     if (state.enable_blend_)
         glEnable(GL_BLEND);

@@ -75,9 +75,4 @@ Texture& Texture::operator=(Texture&& other) noexcept
     return *this;
 }
 
-void Texture::bind(GLuint slot) const
-{
-    glBindTextureUnit(slot, texture_handle_);
-}
-
 } // namespace drz

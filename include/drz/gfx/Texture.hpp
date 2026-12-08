@@ -20,13 +20,16 @@ public:
     Texture(Texture&& other) noexcept;
     Texture& operator=(Texture&& other) noexcept;
 
-    void bind(uint32_t texture_slot = 0) const;
+    uint32_t handle() const
+    {
+        return texture_handle_;
+    }
 
-    int getWidth() const
+    int width() const
     {
         return width_;
     }
-    int getHeight() const
+    int height() const
     {
         return height_;
     }
