@@ -367,15 +367,19 @@ void Renderer::flush()
     uint8_t current_pass_id = 255; // sentinel
     for (uint32_t run_start = 0; run_start < N;)
     {
-        // get draw data ref, state id, and pass for this initial draw command
-        const DrawPacket& head_packt = draws_[draw_indices_[perm_[run_start]]];
-        const PipelineStateId head_state_id = head_packt.state_id_;
-        const uint8_t head_pass_id = head_packt.pass_id_;
+        // get head sort key
+        const SortKey head_key = sort_keys_[perm_[run_start]];
 
-        // get range of draw commands that have the same pipeline state as our current one
+        // extract pass and state ids from generated sort key (refer to gen_sort_key())
+        const uint8_t head_pass_id = static_cast<uint8_t>(head_key >> 56);
+        const PipelineStateId head_state_id =
+            static_cast<PipelineStateId>((head_key >> 32) & 0b111111111111111111111111);
+
+        // Get range of draw commands that have the same pipeline state as our current one.
+        // Skip order bits (by bit shifting >> 32) since order isnt something that requires a state change in this case,
+        // its just for ordering draw calls.
         size_t run_end = run_start + 1;
-        while (run_end < N && draws_[draw_indices_[perm_[run_end]]].state_id_ == head_state_id &&
-               draws_[draw_indices_[perm_[run_end]]].pass_id_ == head_pass_id)
+        while (run_end < N && (sort_keys_[perm_[run_end]] >> 32) == (head_key >> 32))
         {
             ++run_end;
         }
