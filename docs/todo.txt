@@ -7,7 +7,7 @@
     - Finish stencil (broken)
     - Finish scissor (broken)
 - Add textures to PipelineState
-- Fix gen_sort_key negative-depth bug in Renderer.hpp:114
+- Fix gen_sort_key negative-depth bug in Renderer
 - Input handling and API on Engine (support key_down/pressed/released, mouse pos/relative, grab)
 - Camera controls like WASD and mouse look
 - Pass dt in seconds to App::update
