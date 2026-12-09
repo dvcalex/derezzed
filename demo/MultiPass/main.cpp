@@ -54,7 +54,7 @@ public:
 
         engine_->set_mouse_grabbed(true);
 
-        pool_.emplace(200000, 600000);
+        pool_.emplace(1000000, 3000000);
 
         const std::string path = res_path("coffee.glb");
         model_ = drz::model_loader::load_mesh_gltf(path, *pool_);
@@ -223,17 +223,19 @@ public:
 
         // ### blur passes ###
 
+        const float k = 1.5f;
+
         const float w_f = static_cast<float>(w);
         const float h_f = static_cast<float>(h);
 
         const uint32_t blur_h_slot =
-            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(1.f / w_f, 0.f), .pad_ = vec2(0.f)});
+            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(1.f / w_f * k, 0.f), .pad_ = vec2(0.f)});
 
         renderer.submit(drz::gen_sort_key(blur_h_pass_, blur_h_pipeline_),
                         {.mesh_ = fullscreen_quad_, .base_instance_ = blur_h_slot});
 
         const uint32_t blur_v_slot =
-            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(0.f, 1.f / h_f), .pad_ = vec2(0.f)});
+            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(0.f, 1.f / h_f * k), .pad_ = vec2(0.f)});
 
         renderer.submit(drz::gen_sort_key(blur_v_pass_, blur_v_pipeline_),
                         {.mesh_ = fullscreen_quad_, .base_instance_ = blur_v_slot});
