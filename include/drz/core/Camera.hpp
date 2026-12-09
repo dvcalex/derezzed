@@ -40,6 +40,14 @@ public:
     {
         return pitch_deg_;
     }
+    constexpr float near() const
+    {
+        return near_;
+    }
+    constexpr float far() const
+    {
+        return far_;
+    }
 
 
     // calculate forward vector from yaw/pitch
