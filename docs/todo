@@ -19,3 +19,4 @@
 - Texture lifetime and mesh lifetime
 - Transparency sorting (needs the depth fix first)
 - Better Ring-buffer overflow asserts with clear messages
+- Find a better way to make clears and state setup only happen inside Renderer state applying path. So probably make a pass clear part of PipelineState or something.
