@@ -91,54 +91,11 @@ static void read_indices(const tinygltf::Model& model, const tinygltf::Accessor&
     }
 }
 
-
-MeshHandle load_mesh_gltf(const std::string& path, MeshPool& pool)
+static MeshHandle upload_primitive(const tinygltf::Model& model,
+                                   const tinygltf::Primitive& primitive,
+                                   const std::string& path,
+                                   MeshPool& pool)
 {
-    tinygltf::TinyGLTF loader;
-    tinygltf::Model model;
-    std::string err, warn;
-
-    // TODO: placeholder image loader callback, not implemented properly yet
-    loader.SetImageLoader(
-        [](tinygltf::Image* image,
-           int /*image_idx*/,
-           std::string* /*err*/,
-           std::string* /*warn*/,
-           int /*req_w*/,
-           int /*req_h*/,
-           const unsigned char* bytes,
-           int size,
-           void* /*user*/) -> bool
-        {
-            // placeholders
-            (void)bytes;
-            (void)size;
-            image->width = 1;
-            image->height = 1;
-            image->component = 4; // rgba convention
-            image->pixel_type = TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE;
-            return true;
-        },
-        nullptr);
-
-    if (!loader.LoadBinaryFromFile(&model, &err, &warn, path))
-    {
-        DRZ_LOGF("gltf load failed: {} :: {}", path, err);
-        return {};
-    }
-    if (!warn.empty())
-    {
-        DRZ_LOGF("gltf warn: {}", warn);
-    }
-
-    if (model.meshes.empty() || model.meshes[0].primitives.empty())
-    {
-        DRZ_LOGF("gltf has no mesh primitives: {}", path);
-        return {};
-    }
-
-    const tinygltf::Primitive& primitive = model.meshes[0].primitives[0];
-
     const tinygltf::Accessor& idx_acc = model.accessors[primitive.indices];
     DRZ_LOGF("indices : count={} componentType={}", idx_acc.count, idx_acc.componentType);
 
@@ -193,5 +150,64 @@ MeshHandle load_mesh_gltf(const std::string& path, MeshPool& pool)
 
     drz::MeshDesc desc {.positions_ = positions, .normals_ = normals, .uvs_ = uvs, .indices_ = indices};
     return pool.upload(desc);
+}
+
+Model load_mesh_gltf(const std::string& path, MeshPool& pool)
+{
+    tinygltf::TinyGLTF loader;
+    tinygltf::Model model;
+    std::string err, warn;
+
+    // TODO: placeholder image loader callback, not implemented properly yet
+    loader.SetImageLoader(
+        [](tinygltf::Image* image,
+           int /*image_idx*/,
+           std::string* /*err*/,
+           std::string* /*warn*/,
+           int /*req_w*/,
+           int /*req_h*/,
+           const unsigned char* bytes,
+           int size,
+           void* /*user*/) -> bool
+        {
+            // placeholders
+            (void)bytes;
+            (void)size;
+            image->width = 1;
+            image->height = 1;
+            image->component = 4; // rgba convention
+            image->pixel_type = TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE;
+            return true;
+        },
+        nullptr);
+
+    if (!loader.LoadBinaryFromFile(&model, &err, &warn, path))
+    {
+        DRZ_LOGF("gltf load failed: {} :: {}", path, err);
+        return {};
+    }
+    if (!warn.empty())
+    {
+        DRZ_LOGF("gltf warn: {}", warn);
+    }
+
+    if (model.meshes.empty())
+    {
+        DRZ_LOGF("gltf has no mesh primitives: {}", path);
+        return {};
+    }
+
+    Model out;
+    for (const auto& mesh : model.meshes)
+    {
+        for (const auto& prim : mesh.primitives)
+        {
+            if (auto h = upload_primitive(model, prim, path, pool); h.id_ != 0)
+            {
+                out.mesh_primatives_.push_back({.mesh_handle_ = h, .material_index_ = prim.material});
+            }
+        }
+    }
+    return out;
 }
 } // namespace drz::model_loader

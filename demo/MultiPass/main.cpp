@@ -57,10 +57,10 @@ public:
         pool_.emplace(200000, 600000);
 
         const std::string path = res_path("coffee.glb");
-        mesh_ = drz::model_loader::load_mesh_gltf(path, *pool_);
-        if (mesh_.id_ == 0)
+        model_ = drz::model_loader::load_mesh_gltf(path, *pool_);
+        if (!model_.is_valid())
         {
-            throw std::runtime_error("mesh load failed");
+            throw std::runtime_error("model load failed");
         }
 
         // setup material system components
@@ -215,8 +215,11 @@ public:
         shader_->set_uniform("u_light_pos", vec3(0.5f, 3.f, 2.f));
         shader_->set_uniform("u_light_color", vec3(1.f, 0.95f, 0.9f));
 
-        const uint32_t base_instance_index = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
-        renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = mesh_, .base_instance_ = base_instance_index});
+        for (const auto& prim : model_.mesh_primatives_)
+        {
+            uint32_t slot = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
+            renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = prim.mesh_handle_, .base_instance_ = slot});
+        }
 
         // ### blur passes ###
 
@@ -251,7 +254,7 @@ private:
     std::optional<drz::FPSCameraController> camera_cont_;
 
     std::optional<drz::MeshPool> pool_;
-    drz::MeshHandle mesh_;
+    drz::model_loader::Model model_;
     std::optional<drz::Shader> shader_;
     std::optional<drz::Texture> albedo_tex_;
     drz::PipelineStateId pipeline_ = 0;
