@@ -56,7 +56,7 @@ public:
 
         pool_.emplace(200000, 600000);
 
-        const std::string path = res_path("cube.glb");
+        const std::string path = res_path("coffee.glb");
         mesh_ = drz::model_loader::load_mesh_gltf(path, *pool_);
         if (mesh_.id_ == 0)
         {
@@ -65,11 +65,11 @@ public:
 
         // setup material system components
         shader_.emplace(res_path("shaders/lit_cube.vert"), res_path("shaders/lit_cube.frag"));
-        albedo_tex_.emplace(res_path("cereal.png"));
+        albedo_tex_.emplace(res_path("coffee_atlas.png"));
         shader_->set_texture_slot("u_albedo", 0);
 
-        camera_.emplace(vec3(0.f, 2.f, 13.f), 0.f, -15.f); // setup camera
-        camera_cont_.emplace(*camera_, *engine_, 0.04f, 0.15f);
+        camera_.emplace(vec3(0.f, 4.5f, 12.f), 0.f, -26.f);
+        camera_cont_.emplace(*camera_, *engine_, 0.01f, 0.05f);
 
         // Renderer registration
         pipeline_ = renderer.register_state({.shader_handle_ = shader_->handle(),
@@ -212,7 +212,7 @@ public:
         auto [w, h] = engine_->framebuffer_size();
         shader_->set_uniform("u_proj", camera_->proj(static_cast<float>(w) / static_cast<float>(h)));
         shader_->set_uniform("u_camera_pos", camera_->position());
-        shader_->set_uniform("u_light_pos", vec3(2.f, 3.f, 2.f));
+        shader_->set_uniform("u_light_pos", vec3(0.5f, 3.f, 2.f));
         shader_->set_uniform("u_light_color", vec3(1.f, 0.95f, 0.9f));
 
         const uint32_t base_instance_index = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
@@ -225,11 +225,13 @@ public:
 
         const uint32_t blur_h_slot =
             renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(1.f / w_f, 0.f), .pad_ = vec2(0.f)});
+
         renderer.submit(drz::gen_sort_key(blur_h_pass_, blur_h_pipeline_),
                         {.mesh_ = fullscreen_quad_, .base_instance_ = blur_h_slot});
 
         const uint32_t blur_v_slot =
             renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(0.f, 1.f / h_f), .pad_ = vec2(0.f)});
+
         renderer.submit(drz::gen_sort_key(blur_v_pass_, blur_v_pipeline_),
                         {.mesh_ = fullscreen_quad_, .base_instance_ = blur_v_slot});
 
@@ -273,7 +275,7 @@ private:
     std::optional<drz::Shader> coc_shader_;
     drz::PipelineStateId coc_pipeline_ = 0;
     uint8_t coc_pass_ = 0;
-    float focus_distance_ = 13.f;
+    float focus_distance_ = 8.f;
 };
 
 drz::App* create_app()
