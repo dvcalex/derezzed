@@ -408,6 +408,10 @@ void Renderer::flush()
         {
             glDisable(GL_SCISSOR_TEST); // leftover scissor from a prior pass must not clip the clear
 
+            // enable depth and color write so that we can clear
+            glDepthMask(GL_TRUE);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
             // set the clear color
             glClearColor(head_pass_record.desc_.clear_r_,
                          head_pass_record.desc_.clear_g_,

@@ -168,7 +168,7 @@ public:
         const uint32_t base_instance_index = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
         renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = mesh_, .base_instance_ = base_instance_index});
 
-        // renderer.submit(drz::gen_sort_key(post_pass_, post_pipeline_), {.mesh_ = post_quad_});
+        renderer.submit(drz::gen_sort_key(post_pass_, post_pipeline_), {.mesh_ = post_quad_});
     }
 
 private:
