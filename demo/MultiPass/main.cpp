@@ -124,12 +124,14 @@ public:
 
         post_shader_.emplace(res_path("shaders/post.vert"), res_path("shaders/post.frag"));
         post_shader_->set_texture_slot("u_rt", 0);
+        post_shader_->set_texture_slot("u_depth", 1);
 
-        post_pipeline_ = renderer.register_state({.shader_handle_ = post_shader_->handle(),
-                                                  .texture_handles_ = {rt_->color_tex_handle()},
-                                                  .enable_depth_test_ = false,
-                                                  .enable_depth_write_ = false,
-                                                  .enable_cull_face_ = true});
+        post_pipeline_ =
+            renderer.register_state({.shader_handle_ = post_shader_->handle(),
+                                     .texture_handles_ = {rt_->color_tex_handle(), rt_->depth_tex_handle()},
+                                     .enable_depth_test_ = false,
+                                     .enable_depth_write_ = false,
+                                     .enable_cull_face_ = true});
 
         post_pass_ = renderer.declare_pass({
             .rt_ = nullptr,
@@ -167,6 +169,9 @@ public:
 
         const uint32_t base_instance_index = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
         renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = mesh_, .base_instance_ = base_instance_index});
+
+        post_shader_->set_uniform("u_near", camera_->near());
+        post_shader_->set_uniform("u_far", camera_->far());
 
         renderer.submit(drz::gen_sort_key(post_pass_, post_pipeline_), {.mesh_ = post_quad_});
     }
