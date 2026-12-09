@@ -36,12 +36,21 @@ class MultiPass : public drz::App
         mat4 model_;
     };
 
+    struct BlurDraw
+    {
+        glm::vec2 texel_step_;
+        glm::vec2 pad_;
+    };
+
 public:
     void init(drz::Renderer& renderer) override
     {
         auto [fb_width, fb_height] = engine_->framebuffer_size();
 
         rt_.emplace(fb_width, fb_height, true);
+        rt_blur_h_.emplace(fb_width, fb_height, false);
+        rt_blur_v_.emplace(fb_width, fb_height, false);
+        rt_coc_.emplace(fb_width, fb_height, false);
 
         engine_->set_mouse_grabbed(true);
 
@@ -80,7 +89,7 @@ public:
             .clear_a_ = 1.0f,
         });
 
-        // ### post process setup ###
+        // ### fullscreen post process setup ###
 
         // fullscreen triangle
         constexpr float tri_pos[] = {
@@ -115,25 +124,43 @@ public:
         };
         constexpr uint32_t tri_indices[] = {0, 1, 2};
 
-        post_quad_ = pool_->upload({
+        fullscreen_quad_ = pool_->upload({
             .positions_ = tri_pos,
             .normals_ = tri_normals,
             .uvs_ = tri_uvs,
             .indices_ = tri_indices,
         });
 
-        post_shader_.emplace(res_path("shaders/post.vert"), res_path("shaders/post.frag"));
-        post_shader_->set_texture_slot("u_rt", 0);
-        post_shader_->set_texture_slot("u_depth", 1);
+        composite_shader_.emplace(res_path("shaders/fullscreen.vert"), res_path("shaders/composite.frag"));
+        composite_shader_->set_texture_slot("u_scene", 0);
+        composite_shader_->set_texture_slot("u_blur", 1);
+        composite_shader_->set_texture_slot("u_coc", 2);
 
-        post_pipeline_ =
-            renderer.register_state({.shader_handle_ = post_shader_->handle(),
-                                     .texture_handles_ = {rt_->color_tex_handle(), rt_->depth_tex_handle()},
-                                     .enable_depth_test_ = false,
-                                     .enable_depth_write_ = false,
-                                     .enable_cull_face_ = true});
+        composite_pipeline_ = renderer.register_state(
+            {.shader_handle_ = composite_shader_->handle(),
+             .texture_handles_ = {rt_->color_tex_handle(), rt_blur_v_->color_tex_handle(), rt_coc_->color_tex_handle()},
+             .enable_depth_test_ = false,
+             .enable_depth_write_ = false,
+             .enable_cull_face_ = true});
 
-        post_pass_ = renderer.declare_pass({
+        // ### CoC setup ###
+
+        coc_shader_.emplace(res_path("shaders/fullscreen.vert"), res_path("shaders/coc.frag"));
+        coc_shader_->set_texture_slot("u_depth", 0);
+
+        coc_pipeline_ = renderer.register_state({.shader_handle_ = coc_shader_->handle(),
+                                                 .texture_handles_ = {rt_->depth_tex_handle()},
+                                                 .enable_depth_test_ = false,
+                                                 .enable_depth_write_ = false,
+                                                 .enable_cull_face_ = true});
+
+        // declare passes. order here matters
+
+        blur_h_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_h_});
+        blur_v_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_v_});
+        coc_pass_ = renderer.declare_pass({.rt_ = &*rt_coc_});
+
+        composite_pass_ = renderer.declare_pass({
             .rt_ = nullptr,
             .clear_color_ = true,
             .clear_depth_ = true,
@@ -142,6 +169,23 @@ public:
             .clear_b_ = 0.f,
             .clear_a_ = 1.0f,
         });
+
+        // ### blur setup ###
+
+        blur_shader_.emplace(res_path("shaders/blur.vert"), res_path("shaders/blur.frag"));
+        blur_shader_->set_texture_slot("u_rt", 0);
+
+        blur_h_pipeline_ = renderer.register_state({.shader_handle_ = blur_shader_->handle(),
+                                                    .texture_handles_ = {rt_->color_tex_handle()},
+                                                    .enable_depth_test_ = false,
+                                                    .enable_depth_write_ = false,
+                                                    .enable_cull_face_ = true});
+
+        blur_v_pipeline_ = renderer.register_state({.shader_handle_ = blur_shader_->handle(),
+                                                    .texture_handles_ = {rt_blur_h_->color_tex_handle()},
+                                                    .enable_depth_test_ = false,
+                                                    .enable_depth_write_ = false,
+                                                    .enable_cull_face_ = true});
     }
 
     void handle_event(const SDL_Event& event) override
@@ -150,6 +194,9 @@ public:
         {
             auto [w, h] = engine_->framebuffer_size();
             rt_->resize(w, h);
+            rt_blur_h_->resize(w, h);
+            rt_blur_v_->resize(w, h);
+            rt_coc_->resize(w, h);
         }
     }
 
@@ -160,6 +207,7 @@ public:
 
     void render(drz::Renderer& renderer) override
     {
+        // ### scene pass ###
         shader_->set_uniform("u_view", camera_->view());
         auto [w, h] = engine_->framebuffer_size();
         shader_->set_uniform("u_proj", camera_->proj(static_cast<float>(w) / static_cast<float>(h)));
@@ -170,13 +218,36 @@ public:
         const uint32_t base_instance_index = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
         renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = mesh_, .base_instance_ = base_instance_index});
 
-        post_shader_->set_uniform("u_near", camera_->near());
-        post_shader_->set_uniform("u_far", camera_->far());
+        // ### blur passes ###
 
-        renderer.submit(drz::gen_sort_key(post_pass_, post_pipeline_), {.mesh_ = post_quad_});
+        const float w_f = static_cast<float>(w);
+        const float h_f = static_cast<float>(h);
+
+        const uint32_t blur_h_slot =
+            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(1.f / w_f, 0.f), .pad_ = vec2(0.f)});
+        renderer.submit(drz::gen_sort_key(blur_h_pass_, blur_h_pipeline_),
+                        {.mesh_ = fullscreen_quad_, .base_instance_ = blur_h_slot});
+
+        const uint32_t blur_v_slot =
+            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(0.f, 1.f / h_f), .pad_ = vec2(0.f)});
+        renderer.submit(drz::gen_sort_key(blur_v_pass_, blur_v_pipeline_),
+                        {.mesh_ = fullscreen_quad_, .base_instance_ = blur_v_slot});
+
+        // ### CoC pass ###
+
+        coc_shader_->set_uniform("u_near", camera_->near());
+        coc_shader_->set_uniform("u_far", camera_->far());
+        coc_shader_->set_uniform("u_focus", focus_distance_);
+
+        renderer.submit(drz::gen_sort_key(coc_pass_, coc_pipeline_), {.mesh_ = fullscreen_quad_});
+
+        renderer.submit(drz::gen_sort_key(composite_pass_, composite_pipeline_), {.mesh_ = fullscreen_quad_});
     }
 
 private:
+    std::optional<drz::Camera> camera_;
+    std::optional<drz::FPSCameraController> camera_cont_;
+
     std::optional<drz::MeshPool> pool_;
     drz::MeshHandle mesh_;
     std::optional<drz::Shader> shader_;
@@ -184,14 +255,25 @@ private:
     drz::PipelineStateId pipeline_ = 0;
     uint8_t pass_ = 0;
 
-    drz::MeshHandle post_quad_;
-    std::optional<drz::Shader> post_shader_;
+    drz::MeshHandle fullscreen_quad_;
+    std::optional<drz::Shader> composite_shader_;
     std::optional<drz::RenderTarget> rt_;
-    drz::PipelineStateId post_pipeline_ = 0;
-    uint8_t post_pass_ = 0;
+    drz::PipelineStateId composite_pipeline_ = 0;
+    uint8_t composite_pass_ = 0;
 
-    std::optional<drz::Camera> camera_;
-    std::optional<drz::FPSCameraController> camera_cont_;
+    std::optional<drz::RenderTarget> rt_blur_h_;
+    std::optional<drz::RenderTarget> rt_blur_v_;
+    std::optional<drz::Shader> blur_shader_;
+    drz::PipelineStateId blur_h_pipeline_ = 0;
+    drz::PipelineStateId blur_v_pipeline_ = 0;
+    uint8_t blur_h_pass_ = 0;
+    uint8_t blur_v_pass_ = 0;
+
+    std::optional<drz::RenderTarget> rt_coc_;
+    std::optional<drz::Shader> coc_shader_;
+    drz::PipelineStateId coc_pipeline_ = 0;
+    uint8_t coc_pass_ = 0;
+    float focus_distance_ = 13.f;
 };
 
 drz::App* create_app()
