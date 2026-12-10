@@ -2,6 +2,8 @@
 
 #include "drz/gfx/MeshPool.hpp"
 
+#include <glm/mat4x4.hpp>
+
 #include <vector>
 #include <string>
 
@@ -13,9 +15,16 @@ struct MeshPrimative
     int material_index_ = -1;
 };
 
+struct MeshInstance
+{
+    MeshHandle mesh_handle_;
+    glm::mat4 transform_ = glm::mat4(1.f);
+};
+
 struct Model
 {
-    std::vector<MeshPrimative> mesh_primatives_;
+    std::vector<MeshPrimative> mesh_primatives_; // unique mesh primative uploads
+    std::vector<MeshInstance> mesh_instances_;   // instances of primatives and their transforms
 
     bool is_valid() const
     {

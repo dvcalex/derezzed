@@ -3,6 +3,8 @@
 
 #include <tinygltf/tiny_gltf.h>
 
+#include <glm/matrix.hpp>
+
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -151,6 +153,8 @@ static MeshHandle upload_primitive(const tinygltf::Model& model,
     drz::MeshDesc desc {.positions_ = positions, .normals_ = normals, .uvs_ = uvs, .indices_ = indices};
     return pool.upload(desc);
 }
+
+static glm::mat4 node_in_local_space(const tinygltf::Node& node) {}
 
 Model load_mesh_gltf(const std::string& path, MeshPool& pool)
 {
