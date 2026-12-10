@@ -80,16 +80,6 @@ public:
                                              .enable_cull_face_ = true});
         renderer.use_mesh_pool(*pool_);
 
-        pass_ = renderer.declare_pass({
-            .rt_ = &*rt_,
-            .clear_color_ = true,
-            .clear_depth_ = true,
-            .clear_r_ = 0.05f,
-            .clear_g_ = 0.06f,
-            .clear_b_ = 0.08f,
-            .clear_a_ = 1.0f,
-        });
-
         // ### fullscreen post process setup ###
 
         // fullscreen triangle
@@ -155,22 +145,6 @@ public:
                                                  .enable_depth_write_ = false,
                                                  .enable_cull_face_ = true});
 
-        // declare passes. order here matters
-
-        blur_h_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_h_});
-        blur_v_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_v_});
-        coc_pass_ = renderer.declare_pass({.rt_ = &*rt_coc_});
-
-        composite_pass_ = renderer.declare_pass({
-            .rt_ = nullptr,
-            .clear_color_ = true,
-            .clear_depth_ = true,
-            .clear_r_ = 0.f,
-            .clear_g_ = 0.f,
-            .clear_b_ = 0.f,
-            .clear_a_ = 1.0f,
-        });
-
         // ### blur setup ###
 
         blur_shader_.emplace(res_path("shaders/blur.vert"), res_path("shaders/blur.frag"));
@@ -187,6 +161,31 @@ public:
                                                     .enable_depth_test_ = false,
                                                     .enable_depth_write_ = false,
                                                     .enable_cull_face_ = true});
+
+        // declare passes. order matters
+
+        pass_ = renderer.declare_pass({
+            .rt_ = &*rt_,
+            .clear_color_ = true,
+            .clear_depth_ = true,
+            .clear_r_ = 0.05f,
+            .clear_g_ = 0.06f,
+            .clear_b_ = 0.08f,
+            .clear_a_ = 1.0f,
+        });
+        blur_h_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_h_});
+        blur_v_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_v_});
+        coc_pass_ = renderer.declare_pass({.rt_ = &*rt_coc_});
+
+        composite_pass_ = renderer.declare_pass({
+            .rt_ = nullptr,
+            .clear_color_ = true,
+            .clear_depth_ = true,
+            .clear_r_ = 0.f,
+            .clear_g_ = 0.f,
+            .clear_b_ = 0.f,
+            .clear_a_ = 1.0f,
+        });
     }
 
     void handle_event(const SDL_Event& event) override
