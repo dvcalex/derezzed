@@ -21,6 +21,8 @@ public:
     virtual void update(float dt_ms, double elapsed_ms) = 0; // Called every frame
     virtual void render(Renderer& renderer) = 0;             // Called every frame
 
+    virtual void debug_ui() {}
+
 protected:
     Engine* engine_ = nullptr; // non-owning ref to engine
 };

@@ -11,6 +11,7 @@
 #include "drz/common/CameraController.hpp"
 
 #include <SDL3/SDL.h>
+#include <imgui.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -190,7 +191,7 @@ public:
 
     void handle_event(const SDL_Event& event) override
     {
-        if (event.type == SDL_EVENT_WINDOW_RESIZED)
+        if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
         {
             auto [w, h] = engine_->framebuffer_size();
             rt_->resize(w, h);
@@ -203,6 +204,18 @@ public:
     void update(float dt_ms, double elapsed_ms) override
     {
         camera_cont_->update(dt_ms);
+    }
+
+    void debug_ui() override
+    {
+        ImGui::SetNextWindowSize(ImVec2(320.f, 0.f), ImGuiCond_FirstUseEver);
+
+        if (ImGui::Begin("MultiPass"))
+        {
+            ImGui::SliderFloat("Focus distance", &focus_distance_, camera_->near(), 100.f);
+        }
+
+        ImGui::End();
     }
 
     void render(drz::Renderer& renderer) override

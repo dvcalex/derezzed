@@ -52,6 +52,8 @@ private:
     int height_ = 0;
     uint64_t last_stats_log_ms_ = 0;
     uint64_t last_time_ms_ = 0;
+    bool debug_ui_open_ = false;
+    bool mouse_grab_requested_ = false;
     bool quit_requested_ = false;
 
     // input handling

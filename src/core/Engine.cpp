@@ -13,6 +13,10 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_main.h>
 
+#include <imgui.h>
+#include <backends/imgui_impl_opengl3.h>
+#include <backends/imgui_impl_sdl3.h>
+
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -54,15 +58,41 @@ Engine::Engine(int initial_width, int initial_height, std::string_view title)
     app_->engine_ = this; // set app's engine ptr before initializing app
     app_->init(*renderer_);
 
+    // ### Init ImGui ###
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigDpiScaleFonts = true;
+    if (!ImGui_ImplSDL3_InitForOpenGL(window_, SDL_GL_GetCurrentContext()))
+    {
+        ImGui::DestroyContext();
+        throw std::runtime_error("ImGui SDL3 initialization failed");
+    }
+    if (!ImGui_ImplOpenGL3_Init())
+    {
+        ImGui_ImplSDL3_Shutdown();
+        ImGui::DestroyContext();
+        throw std::runtime_error("ImGui OpenGL initialization failed");
+    }
+
     last_time_ms_ = SDL_GetTicks();
 }
 
 Engine::~Engine()
 {
-    app_.reset();               // Free GPU resources user app allocated
+    app_.reset(); // Free GPU resources user app allocated
+
+    // shutdown imgui
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+
     renderer_.reset();          // Free rendering context from renderer
     SDL_DestroyWindow(window_); // Kill window
-    SDL_Quit();                  // Finally, kill SDL
+    SDL_Quit();                 // Finally, kill SDL
 }
 
 void Engine::tick()
@@ -80,6 +110,36 @@ void Engine::tick()
 
     // catch all for stuff that wasnt flushed
     renderer_->flush();
+
+    // handle imgui
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+
+    // populate imgui engine-level debug ui
+    if (debug_ui_open_)
+    {
+        ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
+        const auto* viewport = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x - 12.f, viewport->WorkPos.y + 12.f},
+                                ImGuiCond_FirstUseEver,
+                                {1.f, 0.f});
+
+        if (ImGui::Begin("Renderer stats"))
+        {
+            const auto& stats = renderer_->last_frame_stats();
+            ImGui::Text("Submits: %u", stats.submits_);
+            ImGui::Text("Draw calls: %u", stats.draw_calls_);
+            ImGui::Text("SSBO binds: %u", stats.ssbo_binds_);
+            ImGui::Text("State changes: %u", stats.state_changes_);
+            ImGui::Text("CPU flush: %.2f ms", stats.cpu_flush_ms_);
+        }
+        ImGui::End();
+
+        app_->debug_ui();
+    }
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
     // finally, rotate buffer
     renderer_->end_frame();
@@ -109,10 +169,27 @@ void Engine::tick()
 
 SDL_AppResult Engine::handle_event(const SDL_Event& event)
 {
+    ImGui_ImplSDL3_ProcessEvent(&event);
+    if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_TAB)
+    {
+        debug_ui_open_ = !debug_ui_open_;
+        set_mouse_grabbed(mouse_grab_requested_);
+        keys_down_.fill(false);
+        keys_pressed_.fill(false);
+        keys_released_.fill(false);
+        mouse_delta_ = {};
+        return SDL_APP_CONTINUE;
+    }
+    if (debug_ui_open_ &&
+        ((event.type >= SDL_EVENT_KEY_DOWN && event.type <= SDL_EVENT_TEXT_INPUT) ||
+         (event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL)))
+        return SDL_APP_CONTINUE;
+
     // Handle all engine-level events
     switch (event.type)
     {
     case SDL_EVENT_WINDOW_RESIZED:
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     {
         int w = 0;
         int h = 0;
@@ -208,7 +285,8 @@ std::pair<float, float> Engine::mouse_position() const
 
 void Engine::set_mouse_grabbed(bool mouse_grabbed)
 {
-    SDL_SetWindowRelativeMouseMode(window_, mouse_grabbed);
+    mouse_grab_requested_ = mouse_grabbed;
+    SDL_SetWindowRelativeMouseMode(window_, mouse_grabbed && !debug_ui_open_);
 }
 
 /*

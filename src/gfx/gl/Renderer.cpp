@@ -230,7 +230,7 @@ void Renderer::configure_window_attributes()
 
 SDL_WindowFlags Renderer::window_flags()
 {
-    return SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
+    return SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 }
 
 Renderer::Renderer(SDL_Window* window)
