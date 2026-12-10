@@ -467,7 +467,7 @@ void Renderer::flush()
             // populate the draw commands allocation we made earlier
             commands_ptr[i] = DrawElementsIndirectCommand {
                 .count_ = mesh.index_count_,
-                .instance_count_ = 1,
+                .instance_count_ = packet.instance_count_,
                 .first_index_ = mesh.first_index_,
                 .base_vertex_ = static_cast<int32_t>(mesh.base_vertex_),
                 .base_instance_ = packet.base_instance_,
