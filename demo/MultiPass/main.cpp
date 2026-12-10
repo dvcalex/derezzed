@@ -50,9 +50,10 @@ public:
         auto [fb_width, fb_height] = engine_->framebuffer_size();
 
         rt_.emplace(fb_width, fb_height, true, drz::TextureFormat::Rgba16F);
-        rt_blur_h_.emplace(fb_width, fb_height, false);
-        rt_blur_v_.emplace(fb_width, fb_height, false);
+        rt_blur_h_.emplace(fb_width, fb_height, false, drz::TextureFormat::Rgba16F);
+        rt_blur_v_.emplace(fb_width, fb_height, false, drz::TextureFormat::Rgba16F);
         rt_coc_.emplace(fb_width, fb_height, false);
+        rt_comp_.emplace(fb_width, fb_height, false, drz::TextureFormat::Rgba16F);
 
         engine_->set_mouse_grabbed(true);
 
@@ -163,6 +164,17 @@ public:
                                                     .enable_depth_write_ = false,
                                                     .enable_cull_face_ = true});
 
+        // ### tonemap setup ###
+
+        tonemap_shader_.emplace(res_path("shaders/fullscreen.vert"), res_path("shaders/tonemap.frag"));
+        tonemap_shader_->set_texture_slot("u_hdr", 0);
+
+        tonemap_pipeline_ = renderer.register_state({.shader_handle_ = tonemap_shader_->handle(),
+                                                     .texture_handles_ = {rt_comp_->color_tex_handle()},
+                                                     .enable_depth_test_ = false,
+                                                     .enable_depth_write_ = false,
+                                                     .enable_cull_face_ = false});
+
         // ### declare passes ###
         pass_ = renderer.declare_pass({
             .rt_ = &*rt_,
@@ -176,15 +188,8 @@ public:
         blur_h_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_h_});
         blur_v_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_v_});
         coc_pass_ = renderer.declare_pass({.rt_ = &*rt_coc_});
-        composite_pass_ = renderer.declare_pass({
-            .rt_ = nullptr,
-            .clear_color_ = true,
-            .clear_depth_ = true,
-            .clear_r_ = 0.f,
-            .clear_g_ = 0.f,
-            .clear_b_ = 0.f,
-            .clear_a_ = 1.0f,
-        });
+        composite_pass_ = renderer.declare_pass({.rt_ = &*rt_comp_});
+        tonemap_pass_ = renderer.declare_pass({.rt_ = nullptr});
     }
 
     void handle_event(const SDL_Event& event) override
@@ -196,6 +201,7 @@ public:
             rt_blur_h_->resize(w, h);
             rt_blur_v_->resize(w, h);
             rt_coc_->resize(w, h);
+            rt_comp_->resize(w, h);
         }
     }
 
@@ -214,6 +220,7 @@ public:
         {
             ImGui::SliderFloat("Focus distance", &focus_distance_, camera_->near(), 100.f);
             ImGui::SliderFloat("Blur sample step multiplier", &blur_k_, 1.f, 5.f);
+            ImGui::SliderFloat("Exposure Value", &exposure_value_, -4.f, 4.f);
         }
 
         ImGui::End();
@@ -231,8 +238,6 @@ public:
 
         for (int i = 0; i < 8; ++i)
         {
-            const float t = float(i) / 7.f;
-
             glm::mat4 model_mat4 = glm::translate(glm::mat4(1.f), glm::vec3(0.f, 2.f, -2.f - i * 8.f));
 
             model_mat4 = glm::rotate(model_mat4, glm::radians(35.f * i), glm::vec3(0.f, 0.f, 1.f));
@@ -273,6 +278,12 @@ public:
         renderer.submit(drz::gen_sort_key(coc_pass_, coc_pipeline_), {.mesh_ = fullscreen_quad_});
 
         renderer.submit(drz::gen_sort_key(composite_pass_, composite_pipeline_), {.mesh_ = fullscreen_quad_});
+
+        // ### tonemap pass ###
+
+        tonemap_shader_->set_uniform("u_exposure", std::exp2(exposure_value_));
+
+        renderer.submit(drz::gen_sort_key(tonemap_pass_, tonemap_pipeline_), {.mesh_ = fullscreen_quad_});
     }
 
 private:
@@ -306,6 +317,12 @@ private:
     uint8_t coc_pass_ = 0;
     float focus_distance_ = 8.f;
     float blur_k_ = 1.f;
+
+    std::optional<drz::RenderTarget> rt_comp_;
+    std::optional<drz::Shader> tonemap_shader_;
+    drz::PipelineStateId tonemap_pipeline_ = 0;
+    uint8_t tonemap_pass_ = 0;
+    float exposure_value_ = 0.f;
 };
 
 drz::App* create_app()
