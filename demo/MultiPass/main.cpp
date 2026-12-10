@@ -69,7 +69,7 @@ public:
         shader_->set_texture_slot("u_albedo", 0);
 
         camera_.emplace(vec3(0.f, 4.5f, 12.f), 0.f, -26.f);
-        camera_cont_.emplace(*camera_, *engine_, 0.01f, 0.05f);
+        camera_cont_.emplace(*camera_, *engine_, 0.005f, 0.05f);
 
         // Renderer registration
         pipeline_ = renderer.register_state({.shader_handle_ = shader_->handle(),
@@ -215,15 +215,27 @@ public:
         shader_->set_uniform("u_light_pos", vec3(0.5f, 3.f, 2.f));
         shader_->set_uniform("u_light_color", vec3(1.f, 0.95f, 0.9f));
 
-        for (const auto& prim : model_.mesh_primatives_)
+        for (int i = 0; i < 8; ++i)
         {
-            uint32_t slot = renderer.push_draw_data(PerDraw {.model_ = mat4(1.f)});
-            renderer.submit(drz::gen_sort_key(pass_, pipeline_), {.mesh_ = prim.mesh_handle_, .base_instance_ = slot});
+            const float t = float(i) / 7.f;
+
+            glm::mat4 model_mat4 = glm::translate(glm::mat4(1.f), glm::vec3(0.f, 2.f, -2.f - i * 8.f));
+
+            model_mat4 = glm::rotate(model_mat4, glm::radians(35.f * i), glm::vec3(0.f, 0.f, 1.f));
+
+            model_mat4 *= glm::scale(glm::mat4(1.f), glm::vec3(1.5f));
+
+            for (const auto& prim : model_.mesh_primatives_)
+            {
+                const uint32_t slot = renderer.push_draw_data(PerDraw {.model_ = model_mat4});
+                renderer.submit(drz::gen_sort_key(pass_, pipeline_),
+                                {.mesh_ = prim.mesh_handle_, .base_instance_ = slot});
+            }
         }
 
         // ### blur passes ###
 
-        const float k = 1.5f;
+        const float k = 3.f;
 
         const float w_f = static_cast<float>(w);
         const float h_f = static_cast<float>(h);
