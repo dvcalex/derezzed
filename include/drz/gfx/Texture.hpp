@@ -1,15 +1,16 @@
 #pragma once
 
+#include "drz/gfx/Format.hpp"
+
 #include <string>
 #include <cstdint>
 
 namespace drz
 {
-
 class Texture
 {
 public:
-    explicit Texture(const std::string& path);
+    explicit Texture(const std::string& path, TextureFormat format = TextureFormat::Rgba8UNorm);
     ~Texture();
 
     // no copy

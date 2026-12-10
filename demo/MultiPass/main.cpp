@@ -2,6 +2,7 @@
 #include "drz/core/Engine.hpp"
 #include "drz/core/App.hpp"
 #include "drz/core/Camera.hpp"
+#include "drz/gfx/Format.hpp"
 #include "drz/gfx/Renderer.hpp"
 #include "drz/gfx/Shader.hpp"
 #include "drz/gfx/MeshPool.hpp"
@@ -48,7 +49,7 @@ public:
     {
         auto [fb_width, fb_height] = engine_->framebuffer_size();
 
-        rt_.emplace(fb_width, fb_height, true, drz::ColorFormat::HDR16F);
+        rt_.emplace(fb_width, fb_height, true, drz::TextureFormat::Rgba16F);
         rt_blur_h_.emplace(fb_width, fb_height, false);
         rt_blur_v_.emplace(fb_width, fb_height, false);
         rt_coc_.emplace(fb_width, fb_height, false);
@@ -66,7 +67,7 @@ public:
 
         // setup material system components
         shader_.emplace(res_path("shaders/lit_cube.vert"), res_path("shaders/lit_cube.frag"));
-        albedo_tex_.emplace(res_path("coffee_atlas.png"));
+        albedo_tex_.emplace(res_path("coffee_atlas.png"), drz::TextureFormat::Rgba8Srgb);
         shader_->set_texture_slot("u_albedo", 0);
 
         camera_.emplace(vec3(0.f, 4.5f, 12.f), 0.f, -26.f);
