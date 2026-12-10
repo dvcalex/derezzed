@@ -99,3 +99,16 @@ endfunction()
 foreach(demo MatrixRain Stress MultiPass)
   drz_add_demo(${demo})
 endforeach()
+
+# Dear ImGui
+add_library(imgui STATIC
+    vendor/imgui/imgui.cpp
+    vendor/imgui/imgui_draw.cpp
+    vendor/imgui/imgui_tables.cpp
+    vendor/imgui/imgui_widgets.cpp
+    vendor/imgui/backends/imgui_impl_sdl3.cpp
+    vendor/imgui/backends/imgui_impl_opengl3.cpp
+)
+target_include_directories(imgui PUBLIC vendor/imgui)
+target_link_libraries(imgui PRIVATE SDL3::SDL3-static ${CMAKE_DL_LIBS})
+target_link_libraries(MultiPass PRIVATE imgui)
