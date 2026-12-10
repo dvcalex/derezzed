@@ -6,7 +6,8 @@
 
 namespace drz
 {
-RenderTarget::RenderTarget(int width, int height, bool depth) : width_(width), height_(height)
+RenderTarget::RenderTarget(int width, int height, bool depth, ColorFormat color_format)
+    : width_(width), height_(height), color_format_(color_format)
 {
     assert(width > 0 && height > 0);
 
@@ -25,7 +26,14 @@ RenderTarget::RenderTarget(int width, int height, bool depth) : width_(width), h
 
     // specify storage requirements and reserve space
     glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    if (color_format_ == ColorFormat::LDR8)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    else if (color_format_ == ColorFormat::HDR16F)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+    }
 
 
     // attach to fbo
@@ -66,11 +74,13 @@ RenderTarget::~RenderTarget()
 
 RenderTarget::RenderTarget(RenderTarget&& other) noexcept
     : fbo_handle_(other.fbo_handle_), color_tex_handle_(other.color_tex_handle_),
-      depth_tex_handle_(other.depth_tex_handle_), width_(other.width_), height_(other.height_)
+      depth_tex_handle_(other.depth_tex_handle_), color_format_(other.color_format_), width_(other.width_),
+      height_(other.height_)
 {
     other.fbo_handle_ = 0;
     other.color_tex_handle_ = 0;
     other.depth_tex_handle_ = 0;
+    other.color_format_ = ColorFormat::LDR8;
 }
 
 RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept
@@ -87,13 +97,14 @@ RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept
         fbo_handle_ = other.fbo_handle_;
         color_tex_handle_ = other.color_tex_handle_;
         depth_tex_handle_ = other.depth_tex_handle_;
-
+        color_format_ = other.color_format_;
         width_ = other.width_;
         height_ = other.height_;
 
         other.fbo_handle_ = 0;
         other.color_tex_handle_ = 0;
         other.depth_tex_handle_ = 0;
+        other.color_format_ = ColorFormat::LDR8;
     }
     return *this;
 }
@@ -106,8 +117,18 @@ void RenderTarget::resize(int width, int height)
     assert(width > 0 && height > 0); // make sure no UB
 
     // adjust in-place without changing the handles or anything
+    // handle color tex
     glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    if (color_format_ == ColorFormat::LDR8)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    else if (color_format_ == ColorFormat::HDR16F)
+    {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+    }
+
+    // handle depth tex
     if (depth_tex_handle_ != 0)
     {
         glBindTexture(GL_TEXTURE_2D, depth_tex_handle_);

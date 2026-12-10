@@ -48,7 +48,7 @@ public:
     {
         auto [fb_width, fb_height] = engine_->framebuffer_size();
 
-        rt_.emplace(fb_width, fb_height, true);
+        rt_.emplace(fb_width, fb_height, true, drz::ColorFormat::HDR16F);
         rt_blur_h_.emplace(fb_width, fb_height, false);
         rt_blur_v_.emplace(fb_width, fb_height, false);
         rt_coc_.emplace(fb_width, fb_height, false);
@@ -176,7 +176,6 @@ public:
         blur_h_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_h_});
         blur_v_pass_ = renderer.declare_pass({.rt_ = &*rt_blur_v_});
         coc_pass_ = renderer.declare_pass({.rt_ = &*rt_coc_});
-
         composite_pass_ = renderer.declare_pass({
             .rt_ = nullptr,
             .clear_color_ = true,
