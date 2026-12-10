@@ -162,8 +162,7 @@ public:
                                                     .enable_depth_write_ = false,
                                                     .enable_cull_face_ = true});
 
-        // declare passes. order matters
-
+        // ### declare passes ###
         pass_ = renderer.declare_pass({
             .rt_ = &*rt_,
             .clear_color_ = true,
@@ -213,6 +212,7 @@ public:
         if (ImGui::Begin("MultiPass"))
         {
             ImGui::SliderFloat("Focus distance", &focus_distance_, camera_->near(), 100.f);
+            ImGui::SliderFloat("Blur sample step multiplier", &blur_k_, 1.f, 5.f);
         }
 
         ImGui::End();
@@ -248,19 +248,17 @@ public:
 
         // ### blur passes ###
 
-        const float k = 3.f;
-
         const float w_f = static_cast<float>(w);
         const float h_f = static_cast<float>(h);
 
         const uint32_t blur_h_slot =
-            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(1.f / w_f * k, 0.f), .pad_ = vec2(0.f)});
+            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(1.f / w_f * blur_k_, 0.f), .pad_ = vec2(0.f)});
 
         renderer.submit(drz::gen_sort_key(blur_h_pass_, blur_h_pipeline_),
                         {.mesh_ = fullscreen_quad_, .base_instance_ = blur_h_slot});
 
         const uint32_t blur_v_slot =
-            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(0.f, 1.f / h_f * k), .pad_ = vec2(0.f)});
+            renderer.push_draw_data(BlurDraw {.texel_step_ = vec2(0.f, 1.f / h_f * blur_k_), .pad_ = vec2(0.f)});
 
         renderer.submit(drz::gen_sort_key(blur_v_pass_, blur_v_pipeline_),
                         {.mesh_ = fullscreen_quad_, .base_instance_ = blur_v_slot});
@@ -306,6 +304,7 @@ private:
     drz::PipelineStateId coc_pipeline_ = 0;
     uint8_t coc_pass_ = 0;
     float focus_distance_ = 8.f;
+    float blur_k_ = 1.f;
 };
 
 drz::App* create_app()
