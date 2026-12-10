@@ -208,6 +208,8 @@ public:
 
     void debug_ui() override
     {
+        ImVec2 origin = ImGui::GetMainViewport()->WorkPos;
+        ImGui::SetNextWindowPos({origin.x, origin.y}, ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(320.f, 0.f), ImGuiCond_FirstUseEver);
 
         if (ImGui::Begin("MultiPass"))

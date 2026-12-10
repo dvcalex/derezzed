@@ -121,9 +121,8 @@ void Engine::tick()
     {
         ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
         const auto* viewport = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x - 12.f, viewport->WorkPos.y + 12.f},
-                                ImGuiCond_FirstUseEver,
-                                {1.f, 0.f});
+        ImGui::SetNextWindowPos(
+            {viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y}, ImGuiCond_FirstUseEver, {1.f, 0.f});
 
         if (ImGui::Begin("Renderer stats"))
         {
