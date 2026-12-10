@@ -16,6 +16,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <array>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -68,6 +69,13 @@ public:
 
         // setup material system components
         shader_.emplace(res_path("shaders/lit_cube.vert"), res_path("shaders/lit_cube.frag"));
+        shader_->set_uniform("u_column_spacing", column_spacing_);
+        for (int row = -max_grid_radius_; row < initial_rows_ + max_grid_radius_; ++row)
+        {
+            mat4 transform = glm::translate(mat4(1.f), vec3(0.f, 2.f, -2.f - row * 8.f));
+            transform = glm::rotate(transform, glm::radians(35.f * row), vec3(0.f, 0.f, 1.f));
+            row_transforms_[row + max_grid_radius_] = glm::scale(transform, vec3(1.5f));
+        }
         albedo_tex_.emplace(res_path("coffee_atlas.png"), drz::TextureFormat::Rgba8Srgb);
         shader_->set_texture_slot("u_albedo", 0);
 
@@ -218,6 +226,11 @@ public:
 
         if (ImGui::Begin("MultiPass"))
         {
+            ImGui::SliderInt("Grid radius", &grid_radius_, 0, max_grid_radius_, "%d",
+                             ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            ImGui::Checkbox("Instance models", &instance_models_);
+            ImGui::Text("Models: %d", grid_width() * (initial_rows_ + 2 * grid_radius_));
+            ImGui::Separator();
             ImGui::SliderFloat("Focus distance", &focus_distance_, camera_->near(), 100.f);
             ImGui::SliderFloat("Blur sample step multiplier", &blur_k_, 1.f, 5.f);
             ImGui::SliderFloat("Exposure Value", &exposure_value_, -4.f, 4.f);
@@ -236,19 +249,21 @@ public:
         shader_->set_uniform("u_light_pos", vec3(0.5f, 3.f, 2.f));
         shader_->set_uniform("u_light_color", vec3(1.f, 0.95f, 0.9f));
 
-        for (int i = 0; i < 8; ++i)
+        const auto scene_key = drz::gen_sort_key(pass_, pipeline_);
+        const int columns_per_packet = instance_models_ ? grid_width() : 1;
+        for (int row = -grid_radius_; row < initial_rows_ + grid_radius_; ++row)
         {
-            glm::mat4 model_mat4 = glm::translate(glm::mat4(1.f), glm::vec3(0.f, 2.f, -2.f - i * 8.f));
-
-            model_mat4 = glm::rotate(model_mat4, glm::radians(35.f * i), glm::vec3(0.f, 0.f, 1.f));
-
-            model_mat4 *= glm::scale(glm::mat4(1.f), glm::vec3(1.5f));
-
-            for (const auto& prim : model_.mesh_primatives_)
+            for (int column = -grid_radius_; column <= grid_radius_; column += columns_per_packet)
             {
-                const uint32_t slot = renderer.push_draw_data(PerDraw {.model_ = model_mat4});
-                renderer.submit(drz::gen_sort_key(pass_, pipeline_),
-                                {.mesh_ = prim.mesh_handle_, .base_instance_ = slot});
+                mat4 transform = row_transforms_[row + max_grid_radius_];
+                transform[3].x += column * column_spacing_;
+                const uint32_t slot = renderer.push_draw_data(PerDraw {.model_ = transform});
+                for (const auto& prim : model_.mesh_primatives_)
+                {
+                    renderer.submit(scene_key, {.mesh_ = prim.mesh_handle_,
+                                                .base_instance_ = slot,
+                                                .instance_count_ = static_cast<uint32_t>(columns_per_packet)});
+                }
             }
         }
 
@@ -292,6 +307,15 @@ private:
 
     std::optional<drz::MeshPool> pool_;
     drz::model_loader::Model model_;
+    static constexpr int initial_rows_ = 8;
+    static constexpr int max_grid_radius_ = 256;
+    std::array<mat4, initial_rows_ + 2 * max_grid_radius_> row_transforms_;
+    static constexpr float column_spacing_ = 6.f;
+    int grid_radius_ = 0;
+    bool instance_models_ = true;
+
+    int grid_width() const { return 2 * grid_radius_ + 1; }
+
     std::optional<drz::Shader> shader_;
     std::optional<drz::Texture> albedo_tex_;
     drz::PipelineStateId pipeline_ = 0;
