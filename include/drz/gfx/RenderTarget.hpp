@@ -9,7 +9,8 @@ namespace drz
 class RenderTarget
 {
 public:
-    RenderTarget(int width, int height, bool depth, TextureFormat texture_format = TextureFormat::Rgba8UNorm);
+    RenderTarget(
+        int width, int height, bool color, bool depth, TextureFormat texture_format = TextureFormat::Rgba8UNorm);
     ~RenderTarget();
 
     // no copy

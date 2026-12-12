@@ -50,11 +50,11 @@ public:
     {
         auto [fb_width, fb_height] = engine_->framebuffer_size();
 
-        rt_.emplace(fb_width, fb_height, true, drz::TextureFormat::Rgba16F);
-        rt_blur_h_.emplace(fb_width, fb_height, false, drz::TextureFormat::Rgba16F);
-        rt_blur_v_.emplace(fb_width, fb_height, false, drz::TextureFormat::Rgba16F);
-        rt_coc_.emplace(fb_width, fb_height, false);
-        rt_comp_.emplace(fb_width, fb_height, false, drz::TextureFormat::Rgba16F);
+        rt_.emplace(fb_width, fb_height, true, true, drz::TextureFormat::Rgba16F);
+        rt_blur_h_.emplace(fb_width, fb_height, true, false, drz::TextureFormat::Rgba16F);
+        rt_blur_v_.emplace(fb_width, fb_height, true, false, drz::TextureFormat::Rgba16F);
+        rt_coc_.emplace(fb_width, fb_height, true, false);
+        rt_comp_.emplace(fb_width, fb_height, true, false, drz::TextureFormat::Rgba16F);
 
         engine_->set_mouse_grabbed(true);
 
@@ -226,7 +226,11 @@ public:
 
         if (ImGui::Begin("MultiPass"))
         {
-            ImGui::SliderInt("Grid radius", &grid_radius_, 0, max_grid_radius_, "%d",
+            ImGui::SliderInt("Grid radius",
+                             &grid_radius_,
+                             0,
+                             max_grid_radius_,
+                             "%d",
                              ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
             ImGui::Checkbox("Instance models", &instance_models_);
             ImGui::Text("Models: %d", grid_width() * (initial_rows_ + 2 * grid_radius_));
@@ -260,9 +264,10 @@ public:
                 const uint32_t slot = renderer.push_draw_data(PerDraw {.model_ = transform});
                 for (const auto& prim : model_.mesh_primatives_)
                 {
-                    renderer.submit(scene_key, {.mesh_ = prim.mesh_handle_,
-                                                .base_instance_ = slot,
-                                                .instance_count_ = static_cast<uint32_t>(columns_per_packet)});
+                    renderer.submit(scene_key,
+                                    {.mesh_ = prim.mesh_handle_,
+                                     .base_instance_ = slot,
+                                     .instance_count_ = static_cast<uint32_t>(columns_per_packet)});
                 }
             }
         }
@@ -314,7 +319,10 @@ private:
     int grid_radius_ = 0;
     bool instance_models_ = true;
 
-    int grid_width() const { return 2 * grid_radius_ + 1; }
+    int grid_width() const
+    {
+        return 2 * grid_radius_ + 1;
+    }
 
     std::optional<drz::Shader> shader_;
     std::optional<drz::Texture> albedo_tex_;

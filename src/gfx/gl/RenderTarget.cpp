@@ -7,7 +7,7 @@
 
 namespace drz
 {
-RenderTarget::RenderTarget(int width, int height, bool depth, TextureFormat texture_format)
+RenderTarget::RenderTarget(int width, int height, bool color, bool depth, TextureFormat texture_format)
     : width_(width), height_(height), texture_format_(texture_format)
 {
     assert(width > 0 && height > 0);
@@ -15,32 +15,41 @@ RenderTarget::RenderTarget(int width, int height, bool depth, TextureFormat text
     // set up framebuffer object
     glCreateFramebuffers(1, &fbo_handle_);
 
-    // handle and attach color texture to fbo
-    // create texture object
-    glCreateTextures(GL_TEXTURE_2D, 1, &color_tex_handle_);
-
-    // assign tex params
-    glTextureParameteri(color_tex_handle_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTextureParameteri(color_tex_handle_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    // specify storage requirements and reserve space
-    // handle color tex
-    glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
-    switch (texture_format_)
+    // handle and attach color to fbo
+    if (color)
     {
-    case TextureFormat::Rgba8UNorm:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        break;
-    case TextureFormat::Rgba16F:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
-        break;
-    default:
-        assert(false && "unsupported TextureFormat for this RenderTarget");
+        // create texture object
+        glCreateTextures(GL_TEXTURE_2D, 1, &color_tex_handle_);
+
+        // assign tex params
+        glTextureParameteri(color_tex_handle_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(color_tex_handle_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(color_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        // specify storage requirements and reserve space
+        // handle color tex
+        glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
+        switch (texture_format_)
+        {
+        case TextureFormat::Rgba8UNorm:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            break;
+        case TextureFormat::Rgba16F:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+            break;
+        default:
+            assert(false && "unsupported TextureFormat for this RenderTarget");
+        }
+        // attach to fbo
+        glNamedFramebufferTexture(fbo_handle_, GL_COLOR_ATTACHMENT0, color_tex_handle_, 0);
     }
-    // attach to fbo
-    glNamedFramebufferTexture(fbo_handle_, GL_COLOR_ATTACHMENT0, color_tex_handle_, 0);
+    else
+    {
+        // unset defaults since no color attachment
+        glNamedFramebufferDrawBuffer(fbo_handle_, GL_NONE);
+        glNamedFramebufferReadBuffer(fbo_handle_, GL_NONE);
+    }
 
     // handle and attach depth to fbo
     if (depth)
@@ -53,6 +62,7 @@ RenderTarget::RenderTarget(int width, int height, bool depth, TextureFormat text
         glTextureParameteri(depth_tex_handle_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(depth_tex_handle_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(depth_tex_handle_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(depth_tex_handle_, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
 
         // specify storage requirements and reserve space
         glBindTexture(GL_TEXTURE_2D, depth_tex_handle_);
@@ -119,19 +129,23 @@ void RenderTarget::resize(int width, int height)
 
     assert(width > 0 && height > 0); // make sure no UB
 
-    // adjust in-place without changing the handles or anything
     // handle color tex
-    glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
-    switch (texture_format_)
+    if (color_tex_handle_ != 0)
     {
-    case TextureFormat::Rgba8UNorm:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        break;
-    case TextureFormat::Rgba16F:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
-        break;
-    default:
-        assert(false && "unsupported TextureFormat for this RenderTarget");
+        // adjust in-place without changing the handles or anything
+        // handle color tex
+        glBindTexture(GL_TEXTURE_2D, color_tex_handle_);
+        switch (texture_format_)
+        {
+        case TextureFormat::Rgba8UNorm:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            break;
+        case TextureFormat::Rgba16F:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+            break;
+        default:
+            assert(false && "unsupported TextureFormat for this RenderTarget");
+        }
     }
 
     // handle depth tex
@@ -141,7 +155,6 @@ void RenderTarget::resize(int width, int height)
         glTexImage2D(
             GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
     }
-
 
     width_ = width;
     height_ = height;
